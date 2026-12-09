@@ -14,6 +14,9 @@ import { claimDoctorCode } from '@/api/careLinks';
 import { usePregnancy } from '@/maternity/usePregnancy';
 import { useMaternalHealth } from '@/maternity/useMaternalHealth';
 import { healthStatus } from '@/maternity/health';
+import { useMaternalCare } from '@/maternity/useMaternalCare';
+import { appointmentDate, hhmm, nextDose, splitAppointments } from '@/maternity/care';
+import { formatTime } from '@/screens/maternity/MaternalMedicationsScreen';
 import { postpartumWeeks, pregnancyProgress } from '@/maternity/pregnancy';
 import { maternity as m } from '@/theme/maternity';
 import type { MaternityRootParamList } from '@/navigation/MaternityTabs';
@@ -22,10 +25,20 @@ type Nav = NativeStackNavigationProp<MaternityRootParamList>;
 
 /** Screen 1 of the mockup: greeting, health status, and today's tasks. */
 export const MaternalHomeScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { user } = useAuth();
   const navigation = useNavigation<Nav>();
   useClaimPendingDoctorCode();
+  const { todayDoses, appointments } = useMaternalCare();
+  const dose = nextDose(todayDoses, hhmm());
+  const allTaken = todayDoses.length > 0 && !dose;
+  const medsLine = dose ? t('meds.next', { name: dose.med.name, time: formatTime(dose.time, language) })
+    : allTaken ? t('meds.all_taken') : t('maternal.task_meds_sub');
+  const nextVisit = splitAppointments(appointments).upcoming[0];
+  const visitLine = nextVisit ? (() => {
+    const d = appointmentDate(nextVisit.startsAt);
+    return `${nextVisit.title} · ${d.toLocaleDateString(language, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}`;
+  })() : t('appt.none_booked');
   const { pregnancy } = usePregnancy();
   const { health, checkedInToday } = useMaternalHealth();
   const status = healthStatus(health);
@@ -42,7 +55,6 @@ export const MaternalHomeScreen: React.FC = () => {
   const first = (user?.name || '').trim().split(/\s+/)[0] || '';
   const hour = new Date().getHours();
   const greetingKey = hour < 12 ? 'maternal.greeting_morning' : hour < 18 ? 'maternal.greeting_afternoon' : 'maternal.greeting_evening';
-  const soon = (title: string) => navigation.navigate('ComingSoon', { title });
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.top}>
@@ -83,8 +95,9 @@ export const MaternalHomeScreen: React.FC = () => {
       <View style={{ gap: 10 }}>
         <MRow icon="clipboard" iconBg={m.pinkBg} iconColor={m.pink} title={t('maternal.task_checkin')} subtitle={t(checkedInToday ? 'home.checkin_done' : 'maternal.task_checkin_sub')} onPress={() => navigation.navigate('DailyCheckIn')}
           right={checkedInToday ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
-        <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('maternal.task_meds')} subtitle={t('maternal.task_meds_sub')} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMedications' })} />
-        <MRow icon="calendar" iconBg={m.lavender} iconColor={m.primary} title={t('maternal.task_appt')} subtitle={t('maternal.task_appt_sub')} onPress={() => soon(t('maternal.more.appointments'))} />
+        <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('maternal.task_meds')} subtitle={medsLine} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMedications' })}
+          right={allTaken ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
+        <MRow icon="calendar" iconBg={m.lavender} iconColor={m.primary} title={t('maternal.task_appt')} subtitle={visitLine} onPress={() => navigation.navigate('Appointments')} />
         <MRow icon="mail" iconBg={m.dangerBg} iconColor={m.danger} title={t('maternal.task_msg')} subtitle={t('maternal.task_msg_sub')} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMessages' })} />
       </View>
     </ScrollView>
