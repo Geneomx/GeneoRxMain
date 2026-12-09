@@ -17,7 +17,7 @@ import { healthStatus } from '@/maternity/health';
 import { useMaternalCare } from '@/maternity/useMaternalCare';
 import { appointmentDate, hhmm, nextDose, splitAppointments } from '@/maternity/care';
 import { formatTime } from '@/screens/maternity/MaternalMedicationsScreen';
-import { useDoctorThreads } from '@/screens/maternity/MaternalMessagesScreen';
+import { useNotices } from '@/maternity/useNotices';
 import { latestTurn } from '@/maternity/messages';
 import { postpartumWeeks, pregnancyProgress } from '@/maternity/pregnancy';
 import { maternity as m } from '@/theme/maternity';
@@ -41,7 +41,7 @@ export const MaternalHomeScreen: React.FC = () => {
     const d = appointmentDate(nextVisit.startsAt);
     return `${nextVisit.title} · ${d.toLocaleDateString(language, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}`;
   })() : t('appt.none_booked');
-  const { threads } = useDoctorThreads();
+  const { threads, unread } = useNotices();
   const waiting = (threads ?? []).filter(th => th.status !== 'closed' && latestTurn(th).from === 'doctor');
   const msgLine = waiting[0] ? t('msg.new_from', { doctor: waiting[0].doctor ?? t('msg.any_doctor') })
     : threads?.length ? t('msg.up_to_date') : t('maternal.task_msg_sub');
@@ -66,8 +66,10 @@ export const MaternalHomeScreen: React.FC = () => {
       <View style={styles.top}>
         <Text style={styles.brand}>GeneoRx</Text>
         <View style={styles.topRight}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('maternal.notifications')} onPress={() => navigation.navigate('Alerts')} style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel={unread ? `${t('maternal.notifications')}. ${t('nt.unread', { n: unread })}` : t('maternal.notifications')}
+            onPress={() => navigation.navigate('Notifications')} style={styles.iconBtn}>
             <MaternalIcon name="bell" size={22} color={m.textSoft} />
+            {unread ? <View style={styles.bellDot}><Text style={styles.bellDotText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={t('maternal.more.profile')} onPress={() => navigation.navigate('Profile')} style={styles.avatar}>
             <Text style={styles.avatarText}>{(first[0] || '•').toUpperCase()}</Text>
@@ -97,6 +99,9 @@ export const MaternalHomeScreen: React.FC = () => {
       </Pressable>
       <View style={styles.tasksHead}>
         <Text accessibilityRole="header" style={styles.section}>{t('maternal.tasks')}</Text>
+        <Pressable accessibilityRole="link" accessibilityLabel={t('tasks.view_all_label')} onPress={() => navigation.navigate('TodayTasks')} hitSlop={8} style={styles.viewAll}>
+          <Text style={styles.viewAllText}>{t('tasks.view_all')}</Text>
+        </Pressable>
       </View>
       <View style={{ gap: 10 }}>
         <MRow icon="clipboard" iconBg={m.pinkBg} iconColor={m.pink} title={t('maternal.task_checkin')} subtitle={t(checkedInToday ? 'home.checkin_done' : 'maternal.task_checkin_sub')} onPress={() => navigation.navigate('DailyCheckIn')}
@@ -160,6 +165,10 @@ const styles = StyleSheet.create({
   small: { fontSize: 13, lineHeight: 18, color: m.textMuted },
   tasksHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: m.text },
+  bellDot: { position: 'absolute', top: 6, right: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: m.danger, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: m.backgroundSoft },
+  bellDotText: { fontSize: 10, lineHeight: 12, fontWeight: '800', color: '#FFFFFF' },
+  viewAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  viewAllText: { fontSize: 14, fontWeight: '700', color: m.primary },
   badge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: m.primary, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, fontWeight: '800', color: m.onPrimary },
 });

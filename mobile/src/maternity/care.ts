@@ -76,7 +76,18 @@ export function readCare(portalState: Record<string, unknown> | null | undefined
     if (!title || !startsAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startsAt)) return [];
     return [{ id, title, startsAt, provider: str(a.provider), location: str(a.location), notes: str(a.notes) }];
   }).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  return { meds, medLogs, appointments };
+  const ph = obj(root.pharmacy);
+  const pharmacy: Pharmacy | null = str(ph.name) ? { name: str(ph.name)!, phone: str(ph.phone), address: str(ph.address) } : null;
+  return { meds, medLogs, appointments, pharmacy };
+}
+
+/** The patient's own pharmacy: a contact, not a GeneoRx account. */
+export interface Pharmacy { name: string; phone: string | null; address: string | null }
+
+/** Digits and a leading + only, for a tel: link. */
+export function dialable(phone: string | null | undefined): string | null {
+  const cleaned = (phone ?? '').trim().replace(/(?!^\+)[^\d]/g, '');
+  return cleaned.replace(/\D/g, '').length >= 3 ? cleaned : null;
 }
 
 /** Serialised form sent to the server (times as text). */

@@ -20,6 +20,8 @@ import { SupportNowScreen, WellnessCheckInScreen } from '@/screens/maternity/Wel
 import { PostpartumTopicScreen } from '@/screens/maternity/PostpartumTopicScreen';
 import { MaternalMessagesScreen, MaternalThreadScreen } from '@/screens/maternity/MaternalMessagesScreen';
 import { CareTeamScreen } from '@/screens/maternity/CareTeamScreen';
+import { NotificationsScreen } from '@/screens/maternity/NotificationsScreen';
+import { TodayTasksScreen } from '@/screens/maternity/TodayTasksScreen';
 import type { PostpartumTopic } from '@/maternity/postpartumContent';
 import { ProfileStack } from '@/navigation/ProfileStack';
 import { useAuth } from '@/auth/AuthContext';
@@ -55,6 +57,8 @@ export type MaternityRootParamList = {
   UrgentHelp: undefined;
   CareTeam: undefined;
   MaternalThread: { id?: number; doctorId?: number; doctorName?: string };
+  Notifications: undefined;
+  TodayTasks: undefined;
 };
 
 const Tabs = createBottomTabNavigator<MaternityTabsParamList>();
@@ -165,6 +169,8 @@ export const MaternityTabs: React.FC = () => (
     <Root.Screen name="Alerts" component={AlertsScreen} />
     <Root.Screen name="CareTeam" component={CareTeamScreen} />
     <Root.Screen name="MaternalThread" component={MaternalThreadScreen} />
+    <Root.Screen name="Notifications" component={NotificationsScreen} />
+    <Root.Screen name="TodayTasks" component={TodayTasksScreen} />
     <Root.Screen name="UrgentHelp" component={UrgentHelpScreen} options={{ gestureEnabled: false }} />
   </Root.Navigator>
 );

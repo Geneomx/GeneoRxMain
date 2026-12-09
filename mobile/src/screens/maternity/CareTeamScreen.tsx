@@ -1,11 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppText as Text } from '@/components/AppText';
 import { MaternalIcon } from '@/components/maternity/MaternalIcon';
-import { MButton, MCard, MField, MHeader } from '@/components/maternity/MaternalUI';
+import { MButton, MCard, MField, MHeader, MIconTile, MRow } from '@/components/maternity/MaternalUI';
 import { MSheet } from '@/components/maternity/MaternalHealthUI';
 import { QrScannerSheet } from '@/components/maternity/QrScannerSheet';
 import { useToast } from '@/components/Toast';
@@ -13,6 +13,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { claimDoctorCode, fetchCareLinks, normalizeDoctorCode, unlinkDoctor, type CareLink } from '@/api/careLinks';
 import { fetchDoctorMessages, setDoctorShare } from '@/api/doctors';
 import { threadForDoctor } from '@/maternity/messages';
+import { useMaternalCare } from '@/maternity/useMaternalCare';
+import { dialable, type Pharmacy } from '@/maternity/care';
 import { Avatar } from '@/screens/maternity/MaternalMessagesScreen';
 import { maternity as m } from '@/theme/maternity';
 import type { MaternityRootParamList } from '@/navigation/MaternityTabs';
@@ -114,10 +116,81 @@ export const CareTeamScreen: React.FC<NativeStackScreenProps<MaternityRootParamL
         </MCard>;
       })}
       <MButton title={t('team.add')} icon="plus" variant="outline" onPress={() => setAdding(true)} />
+      <PharmacySection />
       <Text style={styles.note}>{t('msg.not_emergency')}</Text>
     </ScrollView>
     <AddDoctorSheet visible={adding} onClose={() => setAdding(false)} onLinked={() => { setAdding(false); void load(); }} />
   </SafeAreaView>;
+};
+
+/** The patient's pharmacy, kept as a contact on their record (pharmacies are not GeneoRx accounts, so it is Call, not Message). */
+const PharmacySection: React.FC = () => {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { pharmacy, savePharmacy } = useMaternalCare();
+  const [editing, setEditing] = useState(false);
+  const phone = dialable(pharmacy?.phone);
+  const call = () => {
+    if (!phone) return;
+    Linking.openURL(`tel:${phone}`).catch(() => toast.show(t('ph.cannot_call'), 'error'));
+  };
+  return <>
+    <Text accessibilityRole="header" style={styles.section}>{t('team.role.pharmacy')}</Text>
+    {pharmacy ? <MCard style={{ gap: 12 }}>
+      <View style={styles.person}>
+        <MIconTile name="pill" bg={m.successBg} color={m.successFill} size={52} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.cardTitle}>{pharmacy.name}</Text>
+          {pharmacy.phone ? <Text style={styles.body}>{pharmacy.phone}</Text> : null}
+          {pharmacy.address ? <Text style={styles.small}>{pharmacy.address}</Text> : null}
+        </View>
+        {phone ? <Pressable accessibilityRole="button" accessibilityLabel={t('ph.call_who', { name: pharmacy.name })} onPress={call} style={styles.msgBtn}>
+          <MaternalIcon name="phone" size={18} color={m.primary} strokeWidth={2} />
+          <Text style={styles.msgText}>{t('ph.call')}</Text>
+        </Pressable> : null}
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => setEditing(true)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+        <Text style={styles.editText}>{t('ph.edit')}</Text>
+      </Pressable>
+    </MCard> : <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('ph.add')} subtitle={t('ph.add_sub')} onPress={() => setEditing(true)} />}
+    <PharmacySheet visible={editing} pharmacy={pharmacy} onClose={() => setEditing(false)} onSave={async p => { await savePharmacy(p); setEditing(false); }} />
+  </>;
+};
+
+const PharmacySheet: React.FC<{ visible: boolean; pharmacy: Pharmacy | null; onClose: () => void; onSave: (p: Pharmacy | null) => Promise<void> }> = ({ visible, pharmacy, onClose, onSave }) => {
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  React.useEffect(() => {
+    if (!visible) return;
+    setName(pharmacy?.name ?? ''); setPhone(pharmacy?.phone ?? ''); setAddress(pharmacy?.address ?? ''); setError(null);
+  }, [visible, pharmacy]);
+  const phoneOk = !phone.trim() || dialable(phone) !== null;
+
+  const save = async (p: Pharmacy | null) => {
+    setSaving(true); setError(null);
+    try { await onSave(p); }
+    catch (e) { setError(e instanceof Error ? e.message : t('mobile.alert.try_again')); }
+    finally { setSaving(false); }
+  };
+  const remove = () => Alert.alert(t('ph.remove_title'), undefined, [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('ph.remove'), style: 'destructive', onPress: () => { void save(null); } },
+  ]);
+
+  return <MSheet visible={visible} title={t(pharmacy ? 'ph.edit' : 'ph.add')} onClose={onClose}>
+    <MField label={t('ph.name')} value={name} onChangeText={setName} maxLength={80} autoCapitalize="words" />
+    <MField label={t('ph.phone')} value={phone} onChangeText={setPhone} maxLength={30} keyboardType="phone-pad" />
+    {phoneOk ? null : <Text style={styles.error} accessibilityLiveRegion="polite">{t('ph.phone_invalid')}</Text>}
+    <MField label={t('ph.address')} value={address} onChangeText={setAddress} maxLength={160} />
+    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    <MButton title={t('ph.save')} loading={saving} disabled={!name.trim() || !phoneOk}
+      onPress={() => { void save({ name: name.trim(), phone: phone.trim() || null, address: address.trim() || null }); }} />
+    {pharmacy ? <MButton title={t('ph.remove')} variant="outline" onPress={remove} disabled={saving} /> : null}
+  </MSheet>;
 };
 
 /** Type or scan a doctor's code. Sharing is a separate, explicit choice and starts off. */
@@ -174,6 +247,8 @@ const styles = StyleSheet.create({
   msgBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: m.lavender },
   msgText: { fontSize: 14, fontWeight: '700', color: m.primary },
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  section: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: m.text, marginTop: 8 },
+  editText: { fontSize: 13, fontWeight: '700', color: m.primary, paddingVertical: 6 },
   removeText: { fontSize: 13, fontWeight: '600', color: m.danger, paddingVertical: 6 },
   error: { fontSize: 13, lineHeight: 18, color: m.danger },
 });

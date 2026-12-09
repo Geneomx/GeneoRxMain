@@ -4,7 +4,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { newId } from './health';
 import { todayIso } from './pregnancy';
 import { saveMaternityPatch } from './useMaternalHealth';
-import { dosesForDay, doseKey, medPayload, readCare, type Appointment, type MaternalMed } from './care';
+import { dosesForDay, doseKey, medPayload, readCare, type Appointment, type MaternalMed, type Pharmacy } from './care';
 import { syncMedReminders } from './medReminders';
 
 let lastReminderSync = '';
@@ -41,6 +41,7 @@ export function useMaternalCare() {
     ...a, provider: a.provider ?? null, location: a.location ?? null, notes: a.notes ?? null,
   } } }), [send]);
   const deleteAppointment = useCallback((id: string) => send({ appointments: { [id]: null } }), [send]);
+  const savePharmacy = useCallback((p: Pharmacy | null) => send({ pharmacy: p ? { name: p.name, phone: p.phone ?? null, address: p.address ?? null } : null }), [send]);
 
-  return { ...care, todayDoses, saveMed, stopMed, deleteMed, setDoseTaken, saveAppointment, deleteAppointment };
+  return { ...care, todayDoses, saveMed, stopMed, deleteMed, setDoseTaken, saveAppointment, deleteAppointment, savePharmacy };
 }
