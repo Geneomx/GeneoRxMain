@@ -16,12 +16,14 @@ import { translate } from '@/content/siteTranslations';
 import { FOUR_QUESTIONS } from '@/content/fourQuestions';
 import { colors, fonts } from '@/theme';
 import { useToast } from '@/components/Toast';
+import { useAppMode } from '@/store/AppModeContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
 /** A brief introduction; the tracking screens explain the details. */
 export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
   const { continueAsGuest } = useAuth();
+  const { setMode } = useAppMode();
   const { language } = useLanguage();
   const { page } = useResponsiveLayout();
   const toast = useToast();
@@ -54,6 +56,7 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
       <Pressable accessibilityRole="link" onPress={() => navigation.navigate('Register')} style={styles.linkHit}><Text style={styles.link}>{t('cta.register')}</Text></Pressable>
     </View>
     <Text style={styles.legal}>{t('welcome.legal')}</Text>
+    <Pressable accessibilityRole="button" onPress={() => setMode('maternity')} style={styles.linkHit}><Text style={[styles.link, { textAlign: 'center' }]}>{t('mode.switch_to_maternal')}</Text></Pressable>
   </>;
   return <SafeAreaView style={styles.safe} edges={largeText ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']}>
     <AmbientBackground />

@@ -13,6 +13,10 @@ import { refreshPushRegistration } from '@/notifications/push';
 import { AuthStack } from './AuthStack';
 import { AppTabs } from './AppTabs';
 import { ClinicTabs } from './ClinicTabs';
+import { MaternityAuthStack } from './MaternityAuthStack';
+import { MaternityTabs } from './MaternityTabs';
+import { ModeChooserScreen } from '@/screens/maternity/ModeChooserScreen';
+import { useAppMode } from '@/store/AppModeContext';
 import { VerifyEmailScreen } from '@/screens/VerifyEmailScreen';
 import { Loader } from '@/components/Loader';
 import { colors } from '@/theme';
@@ -26,6 +30,8 @@ export const navigationRef = createNavigationContainerRef<ReactNavigation.RootPa
 // Deep-link config   geneorx://reset?token=...&email=...
 const linking: LinkingOptions<ReactNavigation.RootParamList> = {
   prefixes: ['geneorx://'],
+  // Doctor invite links (geneorx://join?code=…) are handled by AppModeContext, not by a screen.
+  filter: (url) => !/^geneorx:\/\/join/i.test(url),
   config: {
     screens: {
       // These match the screens in AuthStack
@@ -56,6 +62,7 @@ export const RootNavigator: React.FC = () => {
   const { token, loading, isGuest, emailVerified } = useAuth();
   const { setStep, hydrated } = useWizard();
   const { data: profile } = useProfile();
+  const { mode, signedInMode, ready: modeReady } = useAppMode();
   const [navReady, setNavReady] = useState(false);
   const lastResponse = useLastNotificationResponse();
   const handledResponseId = useRef<string | null>(null);
@@ -93,7 +100,9 @@ export const RootNavigator: React.FC = () => {
     }
   }, [lastResponse, navReady, isSignedIn, setStep]);
 
-  if (loading || (token && !hydrated)) return <Loader />;
+  if (loading || !modeReady || (token && !hydrated)) return <Loader />;
+  // Signed out with no choice yet: GeneoRx Maternal or medication tracking comes before any sign-in.
+  if (!token && !mode) return <ModeChooserScreen />;
 
   // Mirrors the website flow: register → email code verification → portal.
   const needsVerification = Boolean(token) && !isGuest && !emailVerified;
@@ -106,15 +115,17 @@ export const RootNavigator: React.FC = () => {
       onReady={() => setNavReady(true)}
     >
       {!token ? (
-        <AuthStack />
+        mode === 'maternity' ? <MaternityAuthStack key="maternity-auth" /> : <AuthStack key="medication-auth" />
       ) : needsVerification ? (
         <VerifyEmailScreen />
       ) : isDoctor ? (
         /* A clinician signing in used to land in the patient's own health
            journey — Home, the wizard, "my plan" — none of which is theirs. */
         <ClinicTabs />
+      ) : signedInMode === 'maternity' && !isGuest ? (
+        <MaternityTabs key="maternity-app" />
       ) : (
-        <AppTabs />
+        <AppTabs key="medication-app" />
       )}
     </NavigationContainer>
   );

@@ -1,4 +1,5 @@
 import { FeedbackModal } from '@/components/FeedbackModal';
+import { useAppMode } from '@/store/AppModeContext';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/AppText';
@@ -69,6 +70,7 @@ export const ProfileScreen: React.FC = () => {
     catch (error) { toast.show(error instanceof Error ? error.message : t('mobile.alert.try_again'), 'error'); }
     finally { setSaving(false); }
   };
+  const { signedInMode, setMode } = useAppMode();
   const name = data?.user?.name || user?.name || t('common.guest');
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}><AmbientBackground /><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 20, paddingBottom: scrollBottom }} refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}><View style={[page, { gap: 20 }]}>
     <TopBar />
@@ -80,7 +82,8 @@ export const ProfileScreen: React.FC = () => {
       <ListRow icon="heart" title={t('parity.health')} onPress={() => setEditor('health')} />
       <ListRow icon="plan" title={t('mobile.profile.settings')} onPress={() => navigation.navigate('Settings')} />
       <ListRow icon="file" title={t('clean.tracking_privacy')} onPress={() => setEditor('privacy')} />
-      <ListRow icon="spark" title={t('ai.feedback')} onPress={() => setFeedbackOpen(true)} last />
+      <ListRow icon="spark" title={t('ai.feedback')} onPress={() => setFeedbackOpen(true)} />
+      <ListRow icon="arrow" title={t(signedInMode === 'maternity' ? 'mode.switch_to_medication' : 'mode.switch_to_maternal')} onPress={() => setMode(signedInMode === 'maternity' ? 'medication' : 'maternity')} last />
     </View>
     <FeedbackModal visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     <Button title={t('mobile.profile.sign_out')} variant="ghost" onPress={() => { void signOut(); }} />

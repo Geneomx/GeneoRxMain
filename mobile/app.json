@@ -41,6 +41,13 @@
       "expo-secure-store",
       "expo-apple-authentication",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "GeneoRx uses the camera to scan your doctor's invite QR code.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#1D1D1F"
