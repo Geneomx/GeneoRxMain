@@ -29,6 +29,32 @@
   </div>
 </div>
 
+<!-- GENEORX MATERNAL -->
+<div class="admin-card-hd" style="padding:0 2px 10px;border:0;">
+  <div>
+    <h2>GeneoRx Maternal</h2>
+    <p>Counts only. Alerts are reviewed by each patient's linked clinician.</p>
+  </div>
+  <a href="{{ route('admin.care-links') }}" class="btn btn-ghost btn-sm">Care links</a>
+</div>
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Maternity accounts</div>
+    <div class="stat-value teal">{{ number_format($maternalStats['accounts']) }}</div>
+    <div class="stat-sub">Using the Maternity mode</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active care links</div>
+    <div class="stat-value">{{ number_format($maternalStats['active_links']) }}</div>
+    <div class="stat-sub">+{{ $maternalStats['links_week'] }} in the last 7 days &middot; {{ $maternalStats['live_codes'] }} live {{ Str::plural('code', $maternalStats['live_codes']) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Patients with open alerts</div>
+    <div class="stat-value">{{ number_format($maternalStats['alert_patients']) }}</div>
+    <div class="stat-sub">{{ $maternalStats['urgent_patients'] }} with an urgent alert &middot; updated every 5 min</div>
+  </div>
+</div>
+
 <!-- RECENT USERS -->
 <div class="admin-card">
   <div class="admin-card-hd">

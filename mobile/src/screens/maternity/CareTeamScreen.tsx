@@ -90,7 +90,7 @@ export const CareTeamScreen: React.FC<NativeStackScreenProps<MaternityRootParamL
         const role = d.specialty || (d.type ? t(ROLE_KEYS[d.type] ?? 'team.role.doctor') : '');
         return <MCard key={link.id} style={{ gap: 12 }}>
           <View style={styles.person}>
-            <Avatar name={d.name} size={52} />
+            <Avatar name={d.name} size={52} photoUrl={d.photo_url} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.cardTitle}>{d.name}</Text>
               {role ? <Text style={styles.body}>{role}</Text> : null}

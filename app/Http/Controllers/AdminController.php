@@ -4,15 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
 use App\Models\AnalyticsEvent;
+use App\Models\CareLink;
 use App\Models\CheckIn;
+use App\Models\DoctorInvite;
+use App\Models\DoctorShare;
 use App\Models\Feedback;
 use App\Models\Medication;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\UserProfile;
 use App\Models\UserPushToken;
+use App\Support\MaternalCare;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rules;
@@ -47,7 +53,55 @@ class AdminController extends Controller
             ->get()
             ->map(fn ($u) => ['user' => $u]);
 
-        return view('admin.dashboard', compact('stats', 'recent'));
+        $maternalStats = self::maternalStats();
+
+        return view('admin.dashboard', compact('stats', 'recent', 'maternalStats'));
+    }
+
+    /**
+     * GeneoRx Maternal at a glance. Alerts live inside each patient's
+     * portal_state, so counting them means reading the Maternity profiles;
+     * that is cached for five minutes so the dashboard stays quick.
+     * Numbers only: who has an alert is for the linked clinician to see.
+     *
+     * @return array<string, int>
+     */
+    private static function maternalStats(): array
+    {
+        $alerts = Cache::remember('admin.maternal.alerts', 300, function () {
+            $patients = 0;
+            $urgent = 0;
+            UserProfile::query()
+                ->where('portal_state->appMode', 'maternity')
+                ->select(['id', 'portal_state'])
+                ->lazyById(200)
+                ->each(function (UserProfile $p) use (&$patients, &$urgent) {
+                    $open = array_filter(
+                        (array) (($p->portal_state ?? [])['maternity']['alerts'] ?? []),
+                        fn ($a) => is_array($a) && ($a['status'] ?? 'open') === 'open'
+                    );
+                    if ($open !== []) {
+                        $patients++;
+                        if (array_filter($open, fn ($a) => ($a['severity'] ?? null) === 'urgent') !== []) {
+                            $urgent++;
+                        }
+                    }
+                });
+
+            return ['patients' => $patients, 'urgent' => $urgent];
+        });
+
+        return [
+            'accounts' => UserProfile::where('portal_state->appMode', 'maternity')->count(),
+            'active_links' => CareLink::active()->count(),
+            'links_week' => CareLink::active()->where('linked_at', '>=', now()->subDays(7))->count(),
+            'live_codes' => DoctorInvite::whereNull('revoked_at')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('uses', '<', 'max_uses'))
+                ->count(),
+            'alert_patients' => $alerts['patients'],
+            'urgent_patients' => $alerts['urgent'],
+        ];
     }
 
     public function users(Request $request)
@@ -111,7 +165,40 @@ class AdminController extends Controller
             'durationMonths' => $m->duration_months,
         ]);
 
-        return view('admin.user-detail', compact('user', 'trackedMedications', 'reminderEnabled', 'pushTokens'));
+        $maternal = self::maternalSummary($user);
+
+        return view('admin.user-detail', compact('user', 'trackedMedications', 'reminderEnabled', 'pushTokens', 'maternal'));
+    }
+
+    /**
+     * GeneoRx Maternal, for support: which mode the account is in, the stage,
+     * who is on the care team, and how many alerts are open. Counts and
+     * links only. The readings, check-ins and EPDS answers behind them are
+     * shared with the patient's own clinician, not shown in the admin panel.
+     *
+     * @return array<string, mixed>
+     */
+    private static function maternalSummary(User $user): array
+    {
+        $state = $user->profile?->portal_state ?? [];
+        $maternity = is_array($state['maternity'] ?? null) ? $state['maternity'] : [];
+
+        $links = CareLink::with('doctor:id,name,type,specialty')
+            ->where('user_id', $user->id)
+            ->orderByRaw('ended_at is not null')
+            ->orderByDesc('linked_at')
+            ->get();
+
+        return [
+            'mode' => in_array($state['appMode'] ?? null, ['medication', 'maternity'], true) ? $state['appMode'] : null,
+            'hasData' => $maternity !== [],
+            'stage' => MaternalCare::stageLabel($maternity),
+            'alerts' => MaternalCare::openAlertCounts($user),
+            'links' => $links,
+            'shared' => DoctorShare::where('user_id', $user->id)
+                ->whereNotNull('granted_at')->whereNull('revoked_at')
+                ->pluck('doctor_id')->flip(),
+        ];
     }
 
     public function verifyEmail(User $user)

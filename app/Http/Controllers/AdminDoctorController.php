@@ -13,7 +13,11 @@ use App\Support\ConsultChat;
 use App\Support\DoctorSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Doctor registration and the consult inbox. Admin only.
@@ -38,7 +42,15 @@ class AdminDoctorController extends Controller
 
     public function index(Request $request)
     {
-        $query = Doctor::withCount(['messages', 'appointmentRequests'])->orderBy('name');
+        $query = Doctor::withCount([
+            'messages',
+            'appointmentRequests',
+            'careLinks as linked_patients_count' => fn ($q) => $q->whereNotNull('linked_at')->whereNull('ended_at'),
+        ])->orderBy('name');
+
+        if (in_array($request->input('type'), Doctor::TYPES, true)) {
+            $query->where('type', $request->input('type'));
+        }
 
         if ($request->input('status') === 'active') {
             $query->where('is_active', true);
@@ -76,7 +88,59 @@ class AdminDoctorController extends Controller
             'available_from' => ['nullable', 'date_format:H:i'],
             'available_to' => ['nullable', 'date_format:H:i', 'after:available_from'],
             'slot_minutes' => ['nullable', 'integer', 'between:5,180'],
+            // GeneoRx Maternal care team: who this is, and an optional headshot.
+            'type' => ['nullable', Rule::in(Doctor::TYPES)],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'remove_photo' => ['nullable', 'boolean'],
         ];
+    }
+
+    /**
+     * Pull the photo fields out of the validated data and apply them: a new
+     * upload replaces the old file, "remove" deletes it. Files go on the
+     * public disk under a random name, and are served by photo() below, so
+     * they never depend on a storage:link symlink existing on the host.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function withPhoto(Request $request, array $data, ?Doctor $doctor = null): array
+    {
+        $remove = (bool) ($data['remove_photo'] ?? false);
+        unset($data['photo'], $data['remove_photo']);
+        $data['type'] = $data['type'] ?? ($doctor?->type ?? 'doctor');
+
+        $file = $request->file('photo');
+        if ($file instanceof UploadedFile) {
+            $data['photo_path'] = $file->storeAs('doctors', Str::random(32).'.'.$file->extension(), 'public');
+        } elseif ($remove) {
+            $data['photo_path'] = null;
+        }
+
+        return $data;
+    }
+
+    /** Delete the old headshot once the row no longer points at it. */
+    private static function dropOldPhoto(?string $old, ?string $now): void
+    {
+        if ($old && $old !== $now) {
+            Storage::disk('public')->delete($old);
+        }
+    }
+
+    /**
+     * GET /media/doctors/{doctor}/photo — public, like any headshot on a
+     * clinic's website: the app shows it to linked patients, and an <Image>
+     * request carries no sign-in token.
+     */
+    public function photo(Doctor $doctor): HttpResponse
+    {
+        abort_unless($doctor->photo_path && Storage::disk('public')->exists($doctor->photo_path), 404);
+
+        return Storage::disk('public')->response($doctor->photo_path, null, [
+            'Cache-Control' => 'public, max-age=604800',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -104,7 +168,7 @@ class AdminDoctorController extends Controller
     {
         $this->requireWrite();
 
-        $data = self::withAvailability($request->validate(self::rules()));
+        $data = self::withPhoto($request, self::withAvailability($request->validate(self::rules())));
 
         $doctor = Doctor::create($data + [
             'is_active' => true,
@@ -116,6 +180,7 @@ class AdminDoctorController extends Controller
         AdminAuditLog::record('doctor.created', $doctor, [
             'name' => $doctor->name,
             'specialty' => $doctor->specialty,
+            'type' => $doctor->type,
         ], 'Doctor '.$doctor->name);
 
         return back()->with('success', "{$doctor->name} added to the directory.");
@@ -125,12 +190,16 @@ class AdminDoctorController extends Controller
     {
         $this->requireWrite();
 
-        $data = self::withAvailability($request->validate(self::rules()));
+        $data = self::withPhoto($request, self::withAvailability($request->validate(self::rules())), $doctor);
 
+        $oldPhoto = $doctor->photo_path;
         $doctor->update($data);
+        self::dropOldPhoto($oldPhoto, $doctor->photo_path);
 
         AdminAuditLog::record('doctor.updated', $doctor, [
             'name' => $doctor->name,
+            'type' => $doctor->type,
+            'photo_changed' => $oldPhoto !== $doctor->photo_path,
         ], 'Doctor '.$doctor->name);
 
         return back()->with('success', "{$doctor->name} updated.");

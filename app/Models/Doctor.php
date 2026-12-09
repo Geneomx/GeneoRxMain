@@ -37,6 +37,19 @@ class Doctor extends Model
     /** Who can be on a care team (GeneoRx Maternal). */
     public const TYPES = ['doctor', 'nurse', 'coordinator', 'pharmacy'];
 
+    /** How each type reads in the admin panel. */
+    public const TYPE_LABELS = [
+        'doctor' => 'Doctor',
+        'nurse' => 'Nurse',
+        'coordinator' => 'Care coordinator',
+        'pharmacy' => 'Pharmacy',
+    ];
+
+    public function typeLabel(): string
+    {
+        return self::TYPE_LABELS[$this->type ?? 'doctor'] ?? 'Doctor';
+    }
+
     protected function casts(): array
     {
         return [
@@ -83,7 +96,12 @@ class Doctor extends Model
 
     public function photoUrl(): ?string
     {
-        return $this->photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->photo_path) : null;
+        // Through a route, not Storage::url(): that needs a storage:link
+        // symlink the cPanel host does not have. The file name changes on
+        // every upload, so it doubles as the cache-buster.
+        return $this->photo_path
+            ? route('doctor.photo', ['doctor' => $this->id, 'v' => substr(md5($this->photo_path), 0, 8)])
+            : null;
     }
 
     /**

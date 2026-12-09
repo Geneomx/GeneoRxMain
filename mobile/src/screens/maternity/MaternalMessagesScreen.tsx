@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -27,11 +27,18 @@ export function shortWhen(iso: string | null | undefined, language: string): str
     : d.toLocaleDateString(language, { month: 'short', day: 'numeric' });
 }
 
-export const Avatar: React.FC<{ name: string | null | undefined; size?: number }> = ({ name, size = 44 }) => (
-  <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+/** The provider's photo when the clinic has uploaded one, else their initials. */
+export const Avatar: React.FC<{ name: string | null | undefined; size?: number; photoUrl?: string | null }> = ({ name, size = 44, photoUrl }) => {
+  const [failed, setFailed] = useState(false);
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  if (photoUrl && !failed) {
+    return <Image source={{ uri: photoUrl }} style={[styles.avatar, round]} onError={() => setFailed(true)}
+      accessibilityIgnoresInvertColors />;
+  }
+  return <View style={[styles.avatar, round]}>
     <Text style={[styles.avatarText, { fontSize: size * 0.36 }]}>{initials(name)}</Text>
-  </View>
-);
+  </View>;
+};
 
 /** Loads the patient's conversations whenever the screen comes into view. */
 export function useDoctorThreads() {
