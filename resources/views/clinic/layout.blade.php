@@ -76,7 +76,7 @@
     .btn-ghost:hover{background:#E8E8ED}
     .btn-sm{height:32px;padding:0 12px;font-size:13px}
 
-    input[type=text],input[type=time],select,textarea{
+    input[type=text],input[type=time],input[type=number],select,textarea{
       width:100%;padding:9px 12px;font-size:14px;font-family:inherit;color:var(--text);
       background:#F2F2F7;border:2px solid transparent;border-radius:9px;outline:none}
     input:focus,select:focus,textarea:focus{background:#fff;border-color:var(--teal)}
@@ -113,6 +113,9 @@
       Messages
       @if (($unread ?? 0) > 0)<span class="tab-count">{{ $unread }}</span>@endif
     </a>
+    <a href="{{ route('clinic.patients') }}" class="tab {{ request()->routeIs('clinic.patients') ? 'active' : '' }}">
+      Patients
+    </a>
   </nav>
 
   <main class="wrap">
@@ -124,6 +127,9 @@
           @case('appointment_done') Marked as done. @break
           @case('replied') Your reply has been sent to the patient. @break
           @case('closed') Conversation closed. @break
+          @case('invite_created') New invite code ready. Show the QR or read the code out to your patient. @break
+          @case('invite_revoked') Code turned off. Patients already linked stay linked. @break
+          @case('started') Message sent. The patient has been notified. @break
           @default Saved.
         @endswitch
       </div>

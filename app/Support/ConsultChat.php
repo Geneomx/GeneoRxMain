@@ -27,15 +27,26 @@ final class ConsultChat
             ? $thread->turns->sortBy('id')->values()
             : $thread->turns()->orderBy('id')->get();
 
+        // A linked doctor can start a thread (GeneoRx Maternal); then the
+        // opening line is theirs, typed by the doctor's own account.
+        $byDoctor = $thread->openedByDoctor();
         $conversation = collect([
-            self::synthetic($thread, ConsultMessage::PATIENT, $thread->body, $thread->user_id, $thread->created_at),
+            self::synthetic(
+                $thread,
+                $byDoctor ? ConsultMessage::DOCTOR : ConsultMessage::PATIENT,
+                $thread->body,
+                $byDoctor ? $thread->replied_by : $thread->user_id,
+                $thread->created_at,
+            ),
         ])->concat($turns);
 
         // A reply written straight onto the thread rather than as a turn. The
         // release migration converts the old ones, but a reply the patient can
         // see must never depend on a migration having run, so it is recovered
         // here too.
-        if (filled($thread->reply_body) && ! $turns->contains(fn (ConsultMessage $m) => $m->fromDoctor())) {
+        // A doctor-opened thread carries its opening line in reply_body too
+        // (for app builds that only show reply_body), so it is not repeated.
+        if (! $byDoctor && filled($thread->reply_body) && ! $turns->contains(fn (ConsultMessage $m) => $m->fromDoctor())) {
             $conversation->push(self::synthetic(
                 $thread,
                 ConsultMessage::DOCTOR,
