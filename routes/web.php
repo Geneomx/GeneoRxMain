@@ -108,6 +108,14 @@ Route::middleware(['auth', 'doctor'])->prefix('clinic')->name('clinic.')->group(
     Route::post('/messages/{message}/reply', [ClinicController::class, 'reply'])
         ->middleware('throttle:30,1')->name('thread.reply');
     Route::post('/messages/{message}/close', [ClinicController::class, 'closeThread'])->name('thread.close');
+
+    // Invite codes and linked patients (GeneoRx Maternal).
+    Route::get('/patients', [ClinicController::class, 'patients'])->name('patients');
+    Route::post('/invites', [ClinicController::class, 'createInvite'])
+        ->middleware('throttle:20,1')->name('invites.store');
+    Route::post('/invites/{invite}/revoke', [ClinicController::class, 'revokeInvite'])->name('invites.revoke');
+    Route::post('/patients/{user}/messages', [ClinicController::class, 'startThread'])
+        ->middleware('throttle:30,1')->name('patients.message');
 });
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {

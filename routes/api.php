@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Api\AiSummaryController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AssistantController;
+use App\Http\Controllers\Api\CareLinkController;
 use App\Http\Controllers\Api\ClinicApiController;
 use App\Http\Controllers\Api\DoctorController;
 use App\Http\Controllers\Api\EmailOtpController;
@@ -76,6 +77,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/mobile/appointments', [DoctorController::class, 'storeAppointment'])
         ->middleware('throttle:10,1');
 
+    // ── Care team links (GeneoRx Maternal): a patient uses a doctor's code ─
+    Route::get('/mobile/care-links', [CareLinkController::class, 'index']);
+    // Throttled: an 8-character code is guessable only by brute force.
+    Route::post('/mobile/care-links/claim', [CareLinkController::class, 'claim'])
+        ->middleware('throttle:10,1');
+    Route::delete('/mobile/care-links/{link}', [CareLinkController::class, 'destroy']);
+
     // ── The clinician's own side of the app ───────────────────────────────
     // Registered, active doctors only; every query is scoped to their own
     // directory entry by the controller.
@@ -89,6 +97,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/messages/{message}/reply', [ClinicApiController::class, 'reply'])
             ->middleware('throttle:30,1');
         Route::post('/messages/{message}/close', [ClinicApiController::class, 'close']);
+
+        // Invite codes and linked patients (GeneoRx Maternal).
+        Route::get('/invites', [ClinicApiController::class, 'invites']);
+        Route::post('/invites', [ClinicApiController::class, 'createInvite'])->middleware('throttle:20,1');
+        Route::post('/invites/{invite}/revoke', [ClinicApiController::class, 'revokeInvite']);
+        Route::get('/patients', [ClinicApiController::class, 'patients']);
+        Route::post('/patients/{user}/messages', [ClinicApiController::class, 'startThread'])
+            ->middleware('throttle:30,1');
     });
 
     // Account management (Apple requires in-app account deletion)

@@ -30,7 +30,14 @@ class DoctorMessage extends Model
         'reply_body',
         'replied_at',
         'replied_by',
+        'opened_by',
     ];
+
+    /** Which side wrote the opening line; see ConsultChat::transcript(). */
+    public function openedByDoctor(): bool
+    {
+        return $this->opened_by === ConsultMessage::DOCTOR;
+    }
 
     protected function casts(): array
     {
@@ -94,6 +101,7 @@ class DoctorMessage extends Model
             // request, so it is never carried around in a list.
             'summary_shared' => DoctorShare::allows($this->user_id, $this->doctor_id),
             'status' => $this->status,
+            'opened_by' => $this->opened_by ?? ConsultMessage::PATIENT,
             'unread' => (int) ($this->unread_count ?? ConsultChat::unreadFor($this, ConsultMessage::DOCTOR)),
             'latest' => $this->latestLine(),
             'thread' => ConsultChat::transcript($this)
@@ -112,6 +120,7 @@ class DoctorMessage extends Model
             'doctor_specialty' => $this->doctor?->specialty,
             'body' => $this->body,
             'status' => $this->status,
+            'opened_by' => $this->opened_by ?? ConsultMessage::PATIENT,
             // The whole conversation, oldest first, opening question included.
             'thread' => ConsultChat::transcript($this)
                 ->map(fn (ConsultMessage $m) => $m->toPatientArray())

@@ -30,7 +30,12 @@ class Doctor extends Model
         'available_from',
         'available_to',
         'slot_minutes',
+        'type',
+        'photo_path',
     ];
+
+    /** Who can be on a care team (GeneoRx Maternal). */
+    public const TYPES = ['doctor', 'nurse', 'coordinator', 'pharmacy'];
 
     protected function casts(): array
     {
@@ -64,6 +69,36 @@ class Doctor extends Model
     public function appointmentRequests(): HasMany
     {
         return $this->hasMany(AppointmentRequest::class);
+    }
+
+    public function invites(): HasMany
+    {
+        return $this->hasMany(DoctorInvite::class);
+    }
+
+    public function careLinks(): HasMany
+    {
+        return $this->hasMany(CareLink::class);
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->photo_path) : null;
+    }
+
+    /**
+     * A clinician as a linked patient sees them on the care-team screen. Like
+     * toPublicArray, no personal mobile or email.
+     */
+    public function toCareTeamArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'specialty' => $this->specialty,
+            'type' => $this->type ?? 'doctor',
+            'photo_url' => $this->photoUrl(),
+        ];
     }
 
     public function scopeActive(Builder $query): Builder
