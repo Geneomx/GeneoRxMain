@@ -74,7 +74,7 @@ export function MSegment<T extends string>({ options, value, onChange, label }: 
       const on = o.value === value;
       return <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onChange(o.value)}
         style={[styles.segmentItem, on && styles.segmentOn]}>
-        <Text style={[styles.segmentText, on && { color: m.onPrimary, fontWeight: '700' }]} numberOfLines={1}>{o.label}</Text>
+        <Text style={[styles.segmentText, on && { color: m.onPrimary, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{o.label}</Text>
       </Pressable>;
     })}
   </View>;
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: m.text },
   rowSub: { fontSize: 13, lineHeight: 18, color: m.textMuted },
   segment: { flexDirection: 'row', padding: 4, borderRadius: maternityRadius.pill, backgroundColor: m.segment, gap: 4 },
-  segmentItem: { flex: 1, minHeight: 40, borderRadius: maternityRadius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  segmentItem: { flex: 1, minHeight: 40, borderRadius: maternityRadius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   segmentOn: { backgroundColor: m.primary },
   segmentText: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: m.textSoft },
   fieldLabel: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: m.textSoft },

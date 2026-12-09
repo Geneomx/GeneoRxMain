@@ -11,6 +11,9 @@ import { MaternalHomeScreen } from '@/screens/maternity/MaternalHomeScreen';
 import { MyPregnancyScreen } from '@/screens/maternity/MyPregnancyScreen';
 import { PregnancySetupScreen } from '@/screens/maternity/PregnancySetupScreen';
 import { PregnancyTopicScreen } from '@/screens/maternity/PregnancyTopicScreen';
+import { MyHealthScreen } from '@/screens/maternity/MyHealthScreen';
+import { DailyCheckInScreen } from '@/screens/maternity/DailyCheckInScreen';
+import { AlertsScreen, UrgentHelpScreen } from '@/screens/maternity/AlertsScreen';
 import { ProfileStack } from '@/navigation/ProfileStack';
 import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -35,6 +38,10 @@ export type MaternityRootParamList = {
   Profile: undefined;
   PregnancySetup: { status?: 'pregnant' | 'postpartum' } | undefined;
   PregnancyTopic: { topic: PregnancyTopic; week: number };
+  MyHealth: undefined;
+  DailyCheckIn: undefined;
+  Alerts: undefined;
+  UrgentHelp: undefined;
 };
 
 const Tabs = createBottomTabNavigator<MaternityTabsParamList>();
@@ -100,8 +107,8 @@ const MoreScreen: React.FC = () => {
   const soon = (key: string) => navigation.navigate('ComingSoon', { title: t(key) });
   const rows: { icon: MaternalIconName; key: string; onPress: () => void }[] = [
     { icon: 'mother', key: 'maternal.edit_details', onPress: () => navigation.navigate('PregnancySetup') },
-    { icon: 'pulse', key: 'maternal.more.health', onPress: () => soon('maternal.more.health') },
-    { icon: 'warning', key: 'maternal.more.alerts', onPress: () => soon('maternal.more.alerts') },
+    { icon: 'pulse', key: 'maternal.more.health', onPress: () => navigation.navigate('MyHealth') },
+    { icon: 'warning', key: 'maternal.more.alerts', onPress: () => navigation.navigate('Alerts') },
     { icon: 'calendar', key: 'maternal.more.appointments', onPress: () => soon('maternal.more.appointments') },
     { icon: 'team', key: 'maternal.more.care_team', onPress: () => soon('maternal.more.care_team') },
     { icon: 'heart', key: 'maternal.more.wellness', onPress: () => soon('maternal.more.wellness') },
@@ -143,6 +150,10 @@ export const MaternityTabs: React.FC = () => (
     <Root.Screen name="Profile" component={ProfileStack} />
     <Root.Screen name="PregnancySetup" component={PregnancySetupScreen} />
     <Root.Screen name="PregnancyTopic" component={PregnancyTopicScreen} />
+    <Root.Screen name="MyHealth" component={MyHealthScreen} />
+    <Root.Screen name="DailyCheckIn" component={DailyCheckInScreen} />
+    <Root.Screen name="Alerts" component={AlertsScreen} />
+    <Root.Screen name="UrgentHelp" component={UrgentHelpScreen} options={{ gestureEnabled: false }} />
   </Root.Navigator>
 );
 

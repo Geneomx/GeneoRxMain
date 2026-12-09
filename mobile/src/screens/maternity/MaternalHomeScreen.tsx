@@ -12,6 +12,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useAppMode } from '@/store/AppModeContext';
 import { claimDoctorCode } from '@/api/careLinks';
 import { usePregnancy } from '@/maternity/usePregnancy';
+import { useMaternalHealth } from '@/maternity/useMaternalHealth';
+import { healthStatus } from '@/maternity/health';
 import { postpartumWeeks, pregnancyProgress } from '@/maternity/pregnancy';
 import { maternity as m } from '@/theme/maternity';
 import type { MaternityRootParamList } from '@/navigation/MaternityTabs';
@@ -25,6 +27,14 @@ export const MaternalHomeScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   useClaimPendingDoctorCode();
   const { pregnancy } = usePregnancy();
+  const { health, checkedInToday } = useMaternalHealth();
+  const status = healthStatus(health);
+  const statusLook = {
+    none: { icon: 'pulse' as const, bg: m.segment, color: m.textMuted, title: 'maternal.status_none', body: 'maternal.status_none_body' },
+    good: { icon: 'check' as const, bg: m.successBg, color: m.successFill, title: 'maternal.status_good', body: 'maternal.status_good_body' },
+    review: { icon: 'warning' as const, bg: m.warningBg, color: m.warning, title: 'home.status_review', body: 'home.status_review_body' },
+    urgent: { icon: 'warning' as const, bg: m.dangerBg, color: m.danger, title: 'home.status_urgent', body: 'home.status_urgent_body' },
+  }[status];
   const ppWeeks = pregnancy?.status === 'postpartum' ? postpartumWeeks(pregnancy.deliveryDate) : null;
   const progress = pregnancy?.status === 'pregnant' ? pregnancyProgress(pregnancy.dueDate) : null;
   const stageLine = ppWeeks !== null ? t('maternal.weeks_postpartum', { n: ppWeeks })
@@ -38,7 +48,7 @@ export const MaternalHomeScreen: React.FC = () => {
       <View style={styles.top}>
         <Text style={styles.brand}>GeneoRx</Text>
         <View style={styles.topRight}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('maternal.notifications')} onPress={() => soon(t('maternal.notifications'))} style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('maternal.notifications')} onPress={() => navigation.navigate('Alerts')} style={styles.iconBtn}>
             <MaternalIcon name="bell" size={22} color={m.textSoft} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={t('maternal.more.profile')} onPress={() => navigation.navigate('Profile')} style={styles.avatar}>
@@ -55,19 +65,24 @@ export const MaternalHomeScreen: React.FC = () => {
         <Text style={styles.body}>{t('maternal.setup_body')}</Text>
         <MButton title={t('maternal.setup_title')} onPress={() => navigation.navigate('PregnancySetup')} style={{ marginTop: 4 }} />
       </MCard>}
-      <MCard style={styles.status}>
-        <View style={styles.statusIcon}><MaternalIcon name="pulse" size={20} color={m.textMuted} strokeWidth={2.2} /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.small}>{t('maternal.status_title')}</Text>
-          <Text style={styles.statusValue}>{t('maternal.status_none')}</Text>
-          <Text style={styles.small}>{t('maternal.status_none_body')}</Text>
-        </View>
-      </MCard>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate(status === 'none' ? 'MyHealth' : 'Alerts')}
+        accessibilityLabel={`${t('maternal.status_title')}. ${t(statusLook.title)}. ${t(statusLook.body)}`}>
+        <MCard style={[styles.status, status === 'urgent' && { borderColor: '#F3C4C4' }, status === 'review' && { borderColor: '#F2DDB0' }]}>
+          <View style={[styles.statusIcon, { backgroundColor: statusLook.bg }]}><MaternalIcon name={statusLook.icon} size={20} color={statusLook.color} strokeWidth={2.4} /></View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.small}>{t('maternal.status_title')}</Text>
+            <Text style={[styles.statusValue, { color: status === 'none' ? m.text : statusLook.color }]}>{t(statusLook.title)}</Text>
+            <Text style={styles.small}>{t(statusLook.body)}</Text>
+          </View>
+          <MaternalIcon name="chevron" size={16} color={m.textDim} strokeWidth={2} />
+        </MCard>
+      </Pressable>
       <View style={styles.tasksHead}>
         <Text accessibilityRole="header" style={styles.section}>{t('maternal.tasks')}</Text>
       </View>
       <View style={{ gap: 10 }}>
-        <MRow icon="clipboard" iconBg={m.pinkBg} iconColor={m.pink} title={t('maternal.task_checkin')} subtitle={t('maternal.task_checkin_sub')} onPress={() => soon(t('maternal.task_checkin'))} />
+        <MRow icon="clipboard" iconBg={m.pinkBg} iconColor={m.pink} title={t('maternal.task_checkin')} subtitle={t(checkedInToday ? 'home.checkin_done' : 'maternal.task_checkin_sub')} onPress={() => navigation.navigate('DailyCheckIn')}
+          right={checkedInToday ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
         <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('maternal.task_meds')} subtitle={t('maternal.task_meds_sub')} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMedications' })} />
         <MRow icon="calendar" iconBg={m.lavender} iconColor={m.primary} title={t('maternal.task_appt')} subtitle={t('maternal.task_appt_sub')} onPress={() => soon(t('maternal.more.appointments'))} />
         <MRow icon="mail" iconBg={m.dangerBg} iconColor={m.danger} title={t('maternal.task_msg')} subtitle={t('maternal.task_msg_sub')} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMessages' })} />
