@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '@/components/AppText';
-import { AskBubble } from '@/components/AskBubble';
 import { Button } from '@/components/Button';
 import { ScoreRow } from '@/components/ScoreRow';
+import { ReportDownloadRow } from '@/components/ReportDownloadRow';
 import { Input } from '@/components/Input';
-import { ReviewRangeSelect } from '@/components/ReviewRangeSelect';
-import { EditorSheet, iconTone, refined } from '@/components/RefinedUI';
+import { EditorSheet } from '@/components/RefinedUI';
 import { SnapshotPreview } from '@/components/SnapshotPreview';
 import { SummaryPreviewContent } from '@/components/SummaryPreviewContent';
 import { TrackingExplanation } from '@/components/TrackingExplanation';
@@ -16,20 +15,17 @@ import { useToast } from '@/components/Toast';
 import { useWizard } from '@/store/WizardContext';
 import { useMedCatalog } from '@/store/MedCatalogContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { reviewHighlights, summaryBasis, type ReviewRange } from '@/wizard/reviewData';
-import { trackingSummaryForRange } from '@/wizard/trackingReport';
-import { computeBodySystemsView, computeContraindications, computeDrugInteractions, computeMedicationCompletion, computeWeeklyHealthScore, detectHealthPatterns, fmtDate, safetyFlags } from '@/wizard/engine';
+import { summaryBasis, type ReviewRange } from '@/wizard/reviewData';
+import { generateDynamicHealthStory, trackingSummaryForRange } from '@/wizard/trackingReport';
+import { computeBodySystemsView, computeContraindications, computeDrugInteractions, computeInsightEngine, computeMedicationCompletion, computeMedicationSuccessPrediction, computeWeeklyHealthScore, detectHealthPatterns, fmtDate, latestCheckin, safetyFlags } from '@/wizard/engine';
 import { adherenceLabel, medicationAdherence } from '@/wizard/medicationTracking';
 import { localHasMeaningfulData } from '@/wizard/sync';
 import { useAuth } from '@/auth/AuthContext';
 import { downloadSummaryReport } from '@/wizard/reports';
-import { Section, FinePrint } from '@/screens/wizard/ui';
-import { summaryRows } from '@/wizard/summaryRows';
-import { AppIcon, type AppIconName } from '@/components/AppIcon';
+import { FinePrint } from '@/screens/wizard/ui';
 import { colors } from '@/theme';
-import { progressPalette as palette } from '@/theme/progress';
 import { useSetup } from '@/store/SetupContext';
-import type { SetupStep } from '@/wizard/setupFlow';
+import { adjacentSetupStep, type SetupStep } from '@/wizard/setupFlow';
 
 export const SummaryStep: React.FC = () => {
   const { state, setStep, savePayload } = useWizard();
@@ -39,8 +35,10 @@ export const SummaryStep: React.FC = () => {
   const { t, language } = useTranslation();
   const { fontScale } = useWindowDimensions();
   const toast = useToast();
-  const { isGuest, signOut } = useAuth();
-  const [range, setRange] = useState<ReviewRange>('7');
+  const { isGuest, signOut, user } = useAuth();
+  const prevStep = adjacentSetupStep(8, isGuest, -1);
+  /* The website's snapshot has no range picker; it always covers every check-in. */
+  const range: ReviewRange = 'all';
   const [previewOpen, setPreviewOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [readingHelp, setReadingHelp] = useState(false);
@@ -48,11 +46,12 @@ export const SummaryStep: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [sectionOpen, setSectionOpen] = useState<ReturnType<typeof summaryRows>[number]['key'] | null>(null);
   const summary = useMemo(() => trackingSummaryForRange(state, range, t, catalog), [state, range, t, catalog]);
   const speech = useReportSpeech(summary.text, language, previewOpen, () => toast.show(t('assist.speech_error'), 'error'));
-  const highlights = useMemo(() => reviewHighlights(summary.filtered, t, catalog), [summary.filtered, t, catalog]);
-  const rows = useMemo(() => summaryRows(summary.filtered, t, catalog), [summary.filtered, t, catalog]);
+  const story = useMemo(() => generateDynamicHealthStory(state, t, catalog), [state, t, catalog]);
+  const insight = useMemo(() => computeInsightEngine(state, t, catalog), [state, t, catalog]);
+  const success = computeMedicationSuccessPrediction(state, t);
+  const medNames = state.meds.map(med => catalog.find(entry => entry.id === med.medId)?.name || med.medId);
   const weekly = useMemo(() => computeWeeklyHealthScore(state), [state]);
   const completion = useMemo(() => computeMedicationCompletion(state), [state]);
   const systems = useMemo(() => computeBodySystemsView(state), [state]);
@@ -60,12 +59,8 @@ export const SummaryStep: React.FC = () => {
   const patterns = detectHealthPatterns(state, t);
   const interactions = computeDrugInteractions(state, t);
   const cautions = computeContraindications(state, t);
-  const newest = summary.filtered.checkins.at(-1);
+  const newest = latestCheckin(state);
   const openEditor = () => { setDraft(summary.edited || summary.overview); setEditing(true); };
-  const latestDate = highlights.latest ? new Date(highlights.latest.dateISO).toLocaleDateString(language, { month: 'short', day: 'numeric', ...(new Date(highlights.latest.dateISO).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : '';
-  const energy = highlights.latest?.wellbeing?.energy;
-  const energyLabel = typeof energy === 'number' && Number.isFinite(energy) && energy >= 0 && energy <= 10 ? `${energy}/10` : t('light.not_recorded');
-  const better = highlights.latest?.symptoms?.items?.filter(item => item.change === 'Slightly better' || item.change === 'Much better').length || 0;
   let periodLabel = summary.period.label;
   try {
     const from = new Date(summary.period.from), to = new Date(summary.period.to);
@@ -85,13 +80,27 @@ export const SummaryStep: React.FC = () => {
     } catch (error) { toast.show(error instanceof Error ? error.message : t('mobile.alert.try_again'), 'error'); }
     finally { setSaving(false); }
   };
+  /* Same order and rows as the website's Summary step (renderSummaryTab): story, the three scores, then one dashboard list. */
+  const dashboard = [
+    { key: 'account', label: t('summary.account_label'), value: `${state.account.email || user?.email || t('common.guest')} • Consent: ${t(state.account.consent ? 'sidebar.consent_yes' : 'sidebar.consent_no')}` },
+    { key: 'meds', label: t('summary.medications'), value: medNames.length ? medNames.join(', ') : t('summary.no_meds_added') },
+    { key: 'symptoms', label: t('summary.symptoms_field'), value: state.symptoms.selected.length ? state.symptoms.selected.join(', ') : t('summary.no_symptoms_selected') },
+    { key: 'flags', label: t('sidebar.safety_flags'), value: flags.length ? flags.join(', ') : t('summary.none') },
+    { key: 'success', label: t('summary.success_prediction_full'), strong: `${success.score}% • ${success.level}`, value: success.reason },
+    { key: 'pattern', label: t('summary.detected_pattern'), strong: patterns[0]?.title, value: patterns.length ? patterns[0].note : t('summary.no_pattern_detected') },
+    { key: 'interactions', label: t('summary.drug_interactions'), value: interactions.length ? interactions.map(item => item.title).join(', ') : t('summary.no_interactions') },
+    { key: 'cautions', label: t('summary.contraindications'), value: cautions.length ? cautions.map(item => item.title).join(', ') : t('summary.no_contraindications') },
+    { key: 'insight', label: t('summary.insight_summary'), strong: insight.summary, value: insight.meaning },
+    { key: 'latest', label: t('summary.latest_checkin'), value: newest ? `${fmtDate(newest.dateISO)} • ${t('sidebar.adherence')} ${adherenceLabel(medicationAdherence(newest), t('checkin.not_answered'))}` : t('sidebar.no_checkins') },
+  ];
   return <View style={{ gap: 16 }}>
     <View style={[styles.panel, styles.story]}>
       <Text accessibilityRole="header" style={styles.panelTitle}>{t('summary.health_story_title')}</Text>
+      <Text style={styles.storySub}>{t('summary.health_story_sub')}</Text>
       <FinePrint>{t('summary.health_story_lead')}</FinePrint>
-      <Text style={styles.storyText} numberOfLines={6}>{summary.edited || summary.overview}</Text>
+      <Text style={styles.storyText}>{story}</Text>
       <Button title={t('progress.snapshot_btn')} onPress={() => setPreviewOpen(true)} />
-      <Button title={t('results.insight_btn')} variant="secondary" onPress={() => setAiOpen(true)} />
+      <Button title={t('results.insight_btn')} onPress={() => setAiOpen(true)} />
     </View>
     <View style={styles.panel}>
       {/* The three scores come from the person's own answers; an empty one shows a dash and why, never a zero. */}
@@ -99,60 +108,25 @@ export const SummaryStep: React.FC = () => {
       <ScoreRow title={t('home.score.completion')} description={t('home.score.completion_desc')} value={completion.score} unit={t('home.score.out_of_100')} tint={colors.violet} answered={t('home.score.answered', { n: completion.answered, total: completion.total })} emptyReason={t('home.score.completion_empty')} onPress={() => go(6)} />
       <ScoreRow title={t('home.score.systems')} description={t('home.score.systems_desc')} value={systems.average} unit={t('home.score.out_of_10')} tint={colors.amber} answered={t('home.score.answered', { n: systems.answered, total: systems.total })} emptyReason={t('home.score.systems_empty')} onPress={() => go(6)} />
       <FinePrint>{t('home.score.self_reported')}</FinePrint>
+      {/* The website's report row under the scores (renderHomeScores): latest check-in as a PDF, shown only once a check-in exists. */}
+      <ReportDownloadRow />
     </View>
-    <View style={[styles.rangeRow, fontScale > 1.3 && { flexDirection: 'column', alignItems: 'flex-start' }]}><View style={{ flexShrink: 1, gap: 2 }}><Text style={styles.dashLabel}>{periodLabel}</Text><FinePrint>{[t(summary.filtered.checkins.length === 1 ? 'light.checkin_one' : 'light.checkin_many', { count: summary.filtered.checkins.length }), latestDate ? t('light.updated', { date: latestDate }) : ''].filter(Boolean).join(' · ')}</FinePrint></View><ReviewRangeSelect compact value={range} onChange={setRange} /></View>
-    <View style={styles.panel}>{rows.map(row => {
-      const title = row.key === 'medications' ? t(row.count === 1 ? 'calm.medicine_one' : 'calm.medicine_many', { count: row.count }) : row.key === 'symptoms' ? t(highlights.symptoms.length === 1 ? 'setup.symptom_one' : 'calm.symptom_count', { count: highlights.symptoms.length }) : row.key === 'notes' ? t(row.count === 1 ? 'calm.note_one' : 'calm.note_many', { count: row.count }) : `${t('wellbeing.energy').replace(/\s*\([^)]*\)\s*$/, '')} ${energyLabel}`;
-      const detail = row.key === 'medications' ? highlights.medications[0]?.name || t('light.no_medications') : row.key === 'notes' ? t('calm.saved_observations') : row.key === 'symptoms' ? better ? t('dashboard.update.better', { count: better }) : t('calm.recorded_changes') : t('setup.latest_checkin');
-      const tone = iconTone(rowIcons[row.key]);
-      return <Pressable key={row.key} accessibilityRole="button" accessibilityLabel={`${row.label}. ${title}. ${detail}`} onPress={() => setSectionOpen(row.key)} style={({ pressed }) => [styles.listRow, pressed && { opacity: .65 }]}>
-        <View style={[refined.icon, { backgroundColor: tone.backgroundColor }]}><AppIcon name={rowIcons[row.key]} size={20} color={tone.color} /></View>
-        <View style={{ flex: 1 }}><Text style={styles.listTitle}>{title}</Text><Text style={styles.listDetail} numberOfLines={1}>{detail}</Text></View>
-        <AppIcon name="chevron" size={14} color={colors.textDim} />
-      </Pressable>;
-    })}</View>
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.panelTitle}>{t('summary.dashboard_title')}</Text>
       <FinePrint>{t('summary.dashboard_sub')}</FinePrint>
-      {[
-        { key: 'flags', label: t('sidebar.safety_flags'), value: flags.length ? flags.join(', ') : t('summary.none') },
-        { key: 'pattern', label: t('summary.detected_pattern'), value: patterns.length ? patterns.map(pattern => pattern.title).join(', ') : t('summary.no_pattern_detected') },
-        { key: 'interactions', label: t('summary.drug_interactions'), value: interactions.length ? interactions.map(item => item.title).join(', ') : t('summary.no_interactions') },
-        { key: 'cautions', label: t('summary.contraindications'), value: cautions.length ? cautions.map(item => item.title).join(', ') : t('summary.no_contraindications') },
-        { key: 'latest', label: t('summary.latest_checkin'), value: newest ? `${fmtDate(newest.dateISO)} · ${t('sidebar.adherence')} ${adherenceLabel(medicationAdherence(newest), t('checkin.not_answered'))}` : t('sidebar.no_checkins') },
-      ].map(row => <View key={row.key} style={styles.dashRow}><Text style={styles.dashLabel}>{row.label}</Text><Text style={styles.dashValue}>{row.value}</Text></View>)}
+      {dashboard.map(row => <View key={row.key} style={styles.dashRow}><Text style={styles.dashLabel}>{row.label}</Text>{row.strong ? <Text style={[styles.dashValue, { fontWeight: '600' }]}>{row.strong}</Text> : null}<Text style={styles.dashValue}>{row.value}</Text></View>)}
+      {isGuest && localHasMeaningfulData(state) ? <View style={[styles.panel, styles.soft]}>
+        <Text accessibilityRole="header" style={styles.panelTitle}>{t('save_account.summary_title')}</Text>
+        <FinePrint>{t('save_account.summary_sub')}</FinePrint>
+        {/* For a guest, signOut() clears the placeholder token and returns to the sign-in / create-account screen. */}
+        <Button title={t('save_account.summary_btn')} onPress={() => { void signOut(); }} />
+      </View> : null}
     </View>
-    {isGuest && localHasMeaningfulData(state) ? <View style={[styles.panel, styles.soft]}>
-      <Text accessibilityRole="header" style={styles.panelTitle}>{t('save_account.summary_title')}</Text>
-      <FinePrint>{t('save_account.summary_sub')}</FinePrint>
-      {/* For a guest, signOut() clears the placeholder token and returns to the sign-in / create-account screen. */}
-      <Button title={t('save_account.summary_btn')} onPress={() => { void signOut(); }} />
-    </View> : null}
-    <View style={[styles.panel, styles.soft]}>
-      <Text accessibilityRole="header" style={styles.panelTitle}>{t('assistant.title')}</Text>
-      <FinePrint>{t('assistant.subtitle')}</FinePrint>
-      <AskBubble onReviewSymptoms={() => go(2)} trigger={open => <Pressable accessibilityRole="button" accessibilityLabel={t('ai.general_title')} onPress={open} style={({ pressed }) => [styles.assistantLink, pressed && { opacity: 0.65 }]}><AppIcon name="spark" size={20} color={palette.accent} /><Text style={styles.assistantText}>{t('ai.general_title')}</Text><AppIcon name="arrow" size={18} color={palette.accent} /></Pressable>} />
+    {/* Same exit row as the website's summaryExitButtons(): Back to the previous step, and Logout for a signed-in (non-guest) account. */}
+    <View style={styles.exitRow}>
+      {prevStep !== null ? <Button title={t('nav.back')} variant="ghost" style={{ flex: 1 }} onPress={() => go(prevStep)} /> : null}
+      {!isGuest ? <Button title={t('portal.logout')} style={{ flex: 1 }} onPress={() => { void signOut(); }} /> : null}
     </View>
-    <EditorSheet visible={sectionOpen !== null} title={rows.find(row => row.key === sectionOpen)?.label || ''} onClose={() => setSectionOpen(null)}>
-      {highlights.latest ? <FinePrint>{t('review.last_update', { date: fmtDate(highlights.latest.dateISO) })}</FinePrint> : null}
-      {sectionOpen === 'medications' ? <>{highlights.medications.length ? highlights.medications.map(med => <Section key={med.id}>
-      <Text style={refined.rowTitle}>{med.name}</Text>{med.details ? <FinePrint>{med.details}</FinePrint> : null}
-      <Text style={refined.body}>{t('review.latest_status', { status: med.status })}</Text>{med.counts ? <FinePrint>{med.counts}</FinePrint> : null}
-    </Section>) : <Text style={refined.body}>{t('meds.none_yet')}</Text>}</> : null}
-      {sectionOpen === 'symptoms' ? <>{highlights.symptoms.length ? highlights.symptoms.map(symptom => <Section key={symptom.name}>
-      <Text style={refined.rowTitle}>{symptom.name}</Text><Text style={refined.body}>{[symptom.status, symptom.rating].filter(Boolean).join(' · ')}</Text>
-      {symptom.date ? <FinePrint>{symptom.comparison || fmtDate(symptom.date)}</FinePrint> : null}
-    </Section>) : <Text style={refined.body}>{t('review.no_symptom_records')}</Text>}
-      <Button title={t('review.view_progress')} compact variant="ghost" onPress={() => { setSectionOpen(null); go(6); }} /></> : null}
-      {sectionOpen === 'wellbeing' ? <><FinePrint>{t('setup.checkin_ratings')}</FinePrint>{(['energy', 'mood', 'sleep', 'focus'] as const).map(key => {
-        const value = highlights.latest?.wellbeing?.[key];
-        return <View key={key} style={styles.wellbeingRow}><Text style={refined.rowTitle}>{t('wellbeing.' + key).replace(/\s*\([^)]*\)\s*$/, '')}</Text><Text style={refined.body}>{typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10 ? `${value}/10` : t('light.not_recorded')}</Text></View>;
-      })}<FinePrint>{t('calm.starting_ratings')}</FinePrint>{(['energy', 'mood', 'sleep', 'focus'] as const).map(key => {
-        const value = state.wellbeingBaseline[key];
-        return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10 ? <View key={key} style={styles.wellbeingRow}><Text style={refined.rowTitle}>{t('wellbeing.' + key).replace(/\s*\([^)]*\)\s*$/, '')}</Text><Text style={refined.body}>{value}/10</Text></View> : null;
-      })}<Button title={t('setup.view_starting')} variant="ghost" onPress={() => { setSectionOpen(null); go(3); }} /></> : null}
-      {sectionOpen === 'notes' ? <>{highlights.notes.length ? highlights.notes.map((note, index) => <Section key={`${note.date}-${index}`}><FinePrint>{fmtDate(note.date)}</FinePrint><Text style={refined.body}>{note.text}</Text></Section>) : <Text style={refined.body}>{t('polish.no_notes')}</Text>}</> : null}
-    </EditorSheet>
     <EditorSheet visible={aiOpen} title={t('review.ai_explanation')} onClose={() => setAiOpen(false)}><TrackingExplanation range={range} /></EditorSheet>
     <EditorSheet visible={readingHelp} title={t('assist.explain_terms')} onClose={() => setReadingHelp(false)}><SummaryReadingHelp /></EditorSheet>
     <EditorSheet visible={editing} title={t('polish.edit_text')} onClose={() => { if (!saving) setEditing(false); }} footer={<Button title={t('tracking.save_details')} loading={saving} disabled={!draft.trim()} onPress={() => { void saveOverview(); }} />}>
@@ -169,9 +143,7 @@ export const SummaryStep: React.FC = () => {
     ]} reading={speech.active ? { label: t(speech.preparing ? 'assist.preparing_voice' : 'assist.reading_summary'), stopLabel: t('assist.stop_reading'), onStop: speech.stop } : undefined}><SummaryPreviewContent key={`${range}:${previewOpen}`} fullText={summary.text} checkins={summary.filtered.checkins} hideStory /></SnapshotPreview>
   </View>;
 };
-const rowIcons: Record<string, AppIconName> = { medications: 'pill', symptoms: 'heart', wellbeing: 'sun', notes: 'file' };
 const styles = StyleSheet.create({
-  rangeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   tile: { minHeight: 150, padding: 18, borderRadius: 24, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, gap: 10 },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 7 },
@@ -184,12 +156,8 @@ const styles = StyleSheet.create({
   dashRow: { gap: 2, paddingVertical: 6 },
   dashLabel: { color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   dashValue: { color: colors.text, fontSize: 17, lineHeight: 24 },
-  assistantLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 22, paddingVertical: 6, paddingHorizontal: 18, backgroundColor: colors.surface },
-  assistantText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', color: palette.accent },
+  exitRow: { flexDirection: 'row', gap: 12 },
   story: { backgroundColor: '#EAF3FF' },
+  storySub: { color: colors.text, fontSize: 15, lineHeight: 22 },
   storyText: { color: colors.text, fontSize: 16, lineHeight: 24 },
-  listRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
-  listTitle: { color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  listDetail: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
-  wellbeingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10 },
 });
