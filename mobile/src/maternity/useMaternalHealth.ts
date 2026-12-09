@@ -6,6 +6,7 @@ import {
   evaluateCheckin, evaluateVital, newId, readHealth,
   type AlertDraft, type AlertStatus, type Checkin, type LabResult, type MaternityUnits, type Vital,
 } from './health';
+import { evaluateEpds, readEpds, scoreEpds } from './epds';
 
 /** One focused portal_state.maternity patch. Maps merge on the server, so only the keys sent change. */
 export function saveMaternityPatch(patch: Record<string, unknown>) {
@@ -24,6 +25,7 @@ function alertEntries(drafts: AlertDraft[]) {
 export function useMaternalHealth() {
   const { data, refresh } = useProfile();
   const health = useMemo(() => readHealth(data?.portal_state), [data?.portal_state]);
+  const epds = useMemo(() => readEpds(data?.portal_state), [data?.portal_state]);
 
   const send = useCallback(async (patch: Record<string, unknown>) => {
     await saveMaternityPatch(patch);
@@ -60,9 +62,20 @@ export function useMaternalHealth() {
     return drafts;
   }, [send]);
 
+  /** Saves a wellness (EPDS) check-in with the item scores in order; returns the result and any alerts raised. */
+  const saveEpds = useCallback(async (scores: number[]) => {
+    const result = scoreEpds(scores);
+    const drafts = evaluateEpds(result);
+    await send({
+      epds: { [newId()]: { answers: scores.join(','), score: result.score, selfHarm: result.selfHarm, takenAt: new Date().toISOString() } },
+      ...(drafts.length ? { alerts: alertEntries(drafts) } : {}),
+    });
+    return { result, drafts };
+  }, [send]);
+
   const setAlertStatus = useCallback((id: string, status: AlertStatus) => send({ alerts: { [id]: { status, statusAt: new Date().toISOString() } } }), [send]);
   const setUnits = useCallback((units: Partial<MaternityUnits>) => send({ units }), [send]);
 
   const checkedInToday = health.checkins[0]?.date === todayIso();
-  return { health, checkedInToday, addVital, deleteVital, addLab, deleteLab, saveCheckin, setAlertStatus, setUnits };
+  return { health, epds, saveEpds, checkedInToday, addVital, deleteVital, addLab, deleteLab, saveCheckin, setAlertStatus, setUnits };
 }

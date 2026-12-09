@@ -4,3 +4,9 @@
  * change it (or pick it by region) for other markets.
  */
 export const EMERGENCY_NUMBER = '911';
+
+/**
+ * CRISIS_LINE: shown after a self-harm answer in the wellness check-in, to call or text.
+ * 988 is the US Suicide & Crisis Lifeline; the client must confirm it (or set the local line) for each market.
+ */
+export const CRISIS_LINE = '988';

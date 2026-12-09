@@ -103,12 +103,11 @@ const PostpartumView: React.FC<{ pregnancy: PregnancyRecord; navigation: Nav }> 
       <MButton title={t('maternal.given_birth')} onPress={() => navigation.navigate('PregnancySetup', { status: 'postpartum' })} />
     </MCard>;
   }
-  const soon = (key: string) => navigation.navigate('ComingSoon', { title: t(key) });
-  const tiles: { key: string; icon: MaternalIconName; bg: string; color: string }[] = [
-    { key: 'maternal.pp_physical', icon: 'pulse', bg: m.pinkBg, color: m.pink },
-    { key: 'maternal.pp_mental', icon: 'heart', bg: m.lavender, color: m.primary },
-    { key: 'maternal.pp_feeding', icon: 'drop', bg: m.blueBg, color: m.blue },
-    { key: 'maternal.pp_appointments', icon: 'calendar', bg: m.successBg, color: m.successFill },
+  const tiles: { key: string; icon: MaternalIconName; bg: string; color: string; open: () => void }[] = [
+    { key: 'maternal.pp_physical', icon: 'pulse', bg: m.pinkBg, color: m.pink, open: () => navigation.navigate('PostpartumTopic', { topic: 'physical' }) },
+    { key: 'maternal.pp_mental', icon: 'heart', bg: m.lavender, color: m.primary, open: () => navigation.navigate('WellnessCheckIn') },
+    { key: 'maternal.pp_feeding', icon: 'drop', bg: m.blueBg, color: m.blue, open: () => navigation.navigate('PostpartumTopic', { topic: 'feeding' }) },
+    { key: 'maternal.pp_appointments', icon: 'calendar', bg: m.successBg, color: m.successFill, open: () => navigation.navigate('Appointments') },
   ];
   return <>
     <MCard style={styles.weekCard}>
@@ -121,7 +120,7 @@ const PostpartumView: React.FC<{ pregnancy: PregnancyRecord; navigation: Nav }> 
       </View>
     </MCard>
     <View style={styles.tiles}>
-      {tiles.map(tile => <Pressable key={tile.key} accessibilityRole="button" accessibilityLabel={t(tile.key)} onPress={() => soon(tile.key)}
+      {tiles.map(tile => <Pressable key={tile.key} accessibilityRole="button" accessibilityLabel={t(tile.key)} onPress={tile.open}
         style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}>
         <MIconTile name={tile.icon} bg={tile.bg} color={tile.color} />
         <Text style={styles.tileText}>{t(tile.key)}</Text>

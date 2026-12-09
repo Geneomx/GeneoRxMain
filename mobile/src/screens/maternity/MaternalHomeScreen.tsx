@@ -40,7 +40,7 @@ export const MaternalHomeScreen: React.FC = () => {
     return `${nextVisit.title} · ${d.toLocaleDateString(language, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}`;
   })() : t('appt.none_booked');
   const { pregnancy } = usePregnancy();
-  const { health, checkedInToday } = useMaternalHealth();
+  const { health, epds, checkedInToday } = useMaternalHealth();
   const status = healthStatus(health);
   const statusLook = {
     none: { icon: 'pulse' as const, bg: m.segment, color: m.textMuted, title: 'maternal.status_none', body: 'maternal.status_none_body' },
@@ -95,6 +95,9 @@ export const MaternalHomeScreen: React.FC = () => {
       <View style={{ gap: 10 }}>
         <MRow icon="clipboard" iconBg={m.pinkBg} iconColor={m.pink} title={t('maternal.task_checkin')} subtitle={t(checkedInToday ? 'home.checkin_done' : 'maternal.task_checkin_sub')} onPress={() => navigation.navigate('DailyCheckIn')}
           right={checkedInToday ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
+        {ppWeeks !== null ? <MRow icon="heart" iconBg={m.lavender} iconColor={m.primary} title={t('well.title')}
+          subtitle={epds[0] ? t('well.last_date', { date: new Date(epds[0].takenAt).toLocaleDateString(language, { month: 'short', day: 'numeric' }) }) : t('well.epds_time')}
+          onPress={() => navigation.navigate('WellnessCheckIn')} /> : null}
         <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('maternal.task_meds')} subtitle={medsLine} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMedications' })}
           right={allTaken ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
         <MRow icon="calendar" iconBg={m.lavender} iconColor={m.primary} title={t('maternal.task_appt')} subtitle={visitLine} onPress={() => navigation.navigate('Appointments')} />

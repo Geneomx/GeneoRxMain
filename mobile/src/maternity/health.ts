@@ -42,7 +42,7 @@ export interface Checkin {
 
 export type AlertSeverity = 'needs_review' | 'urgent';
 export type AlertStatus = 'open' | 'acknowledged' | 'reviewed';
-export type AlertReason = 'bp_high' | 'bp_severe' | 'hr_high' | 'glucose_high' | 'glucose_low' | 'preeclampsia_symptoms' | 'short_breath' | 'symptom_watch' | 'movement_less';
+export type AlertReason = 'bp_high' | 'bp_severe' | 'hr_high' | 'glucose_high' | 'glucose_low' | 'preeclampsia_symptoms' | 'short_breath' | 'symptom_watch' | 'movement_less' | 'epds_high' | 'epds_self_harm';
 
 export interface MaternalAlert {
   id: string;

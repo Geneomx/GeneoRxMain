@@ -16,6 +16,9 @@ import { DailyCheckInScreen } from '@/screens/maternity/DailyCheckInScreen';
 import { AlertsScreen, UrgentHelpScreen } from '@/screens/maternity/AlertsScreen';
 import { MaternalMedicationsScreen } from '@/screens/maternity/MaternalMedicationsScreen';
 import { AppointmentsScreen } from '@/screens/maternity/AppointmentsScreen';
+import { SupportNowScreen, WellnessCheckInScreen } from '@/screens/maternity/WellnessCheckInScreen';
+import { PostpartumTopicScreen } from '@/screens/maternity/PostpartumTopicScreen';
+import type { PostpartumTopic } from '@/maternity/postpartumContent';
 import { ProfileStack } from '@/navigation/ProfileStack';
 import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -42,6 +45,9 @@ export type MaternityRootParamList = {
   PregnancyTopic: { topic: PregnancyTopic; week: number };
   MyHealth: undefined;
   Appointments: undefined;
+  WellnessCheckIn: undefined;
+  SupportNow: undefined;
+  PostpartumTopic: { topic: PostpartumTopic };
   DailyCheckIn: undefined;
   Alerts: undefined;
   UrgentHelp: undefined;
@@ -113,7 +119,7 @@ const MoreScreen: React.FC = () => {
     { icon: 'warning', key: 'maternal.more.alerts', onPress: () => navigation.navigate('Alerts') },
     { icon: 'calendar', key: 'maternal.more.appointments', onPress: () => navigation.navigate('Appointments') },
     { icon: 'team', key: 'maternal.more.care_team', onPress: () => soon('maternal.more.care_team') },
-    { icon: 'heart', key: 'maternal.more.wellness', onPress: () => soon('maternal.more.wellness') },
+    { icon: 'heart', key: 'maternal.more.wellness', onPress: () => navigation.navigate('WellnessCheckIn') },
     { icon: 'user', key: 'maternal.more.profile', onPress: () => navigation.navigate('Profile') },
   ];
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -154,6 +160,9 @@ export const MaternityTabs: React.FC = () => (
     <Root.Screen name="PregnancyTopic" component={PregnancyTopicScreen} />
     <Root.Screen name="MyHealth" component={MyHealthScreen} />
     <Root.Screen name="Appointments" component={AppointmentsScreen} />
+    <Root.Screen name="WellnessCheckIn" component={WellnessCheckInScreen} />
+    <Root.Screen name="SupportNow" component={SupportNowScreen} />
+    <Root.Screen name="PostpartumTopic" component={PostpartumTopicScreen} />
     <Root.Screen name="DailyCheckIn" component={DailyCheckInScreen} />
     <Root.Screen name="Alerts" component={AlertsScreen} />
     <Root.Screen name="UrgentHelp" component={UrgentHelpScreen} options={{ gestureEnabled: false }} />
