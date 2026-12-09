@@ -130,6 +130,7 @@
           @case('invite_created') New invite code ready. Show the QR or read the code out to your patient. @break
           @case('invite_revoked') Code turned off. Patients already linked stay linked. @break
           @case('started') Message sent. The patient has been notified. @break
+          @case('alert_reviewed') Alert marked as reviewed. The patient can see it. @break
           @default Saved.
         @endswitch
       </div>

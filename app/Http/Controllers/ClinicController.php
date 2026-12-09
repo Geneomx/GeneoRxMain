@@ -14,6 +14,7 @@ use App\Support\CareLinks;
 use App\Support\ConsultAlerts;
 use App\Support\ConsultChat;
 use App\Support\DoctorSchedule;
+use App\Support\MaternalCare;
 use App\Support\PatientSummary;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -164,10 +165,36 @@ class ClinicController extends Controller
         return view('clinic.patients', [
             'doctor' => $doctor,
             'invites' => DoctorInvite::where('doctor_id', $doctor->id)->latest('id')->limit(30)->get(),
-            'links' => CareLink::active()->with('user')->where('doctor_id', $doctor->id)->latest('linked_at')->get(),
+            'links' => CareLink::active()->with('user.profile')->where('doctor_id', $doctor->id)->latest('linked_at')->get(),
             'waiting' => $this->waitingAppointments($doctor),
             'unread' => $this->unreadCount($doctor),
         ]);
+    }
+
+    /** One linked patient's maternity record, while they share it with this doctor. */
+    public function patient(Request $request, User $user): View
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id), 403);
+        abort_unless(DoctorShare::allows($user->id, $doctor->id), 403, 'This patient has not shared their health data with you.');
+
+        return view('clinic.patient', [
+            'doctor' => $doctor,
+            'patient' => $user,
+            'm' => MaternalCare::snapshot($user),
+            'waiting' => $this->waitingAppointments($doctor),
+            'unread' => $this->unreadCount($doctor),
+        ]);
+    }
+
+    public function reviewAlert(Request $request, User $user, string $alert): RedirectResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id) && DoctorShare::allows($user->id, $doctor->id), 403);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+        abort_unless(MaternalCare::reviewAlert($user, $doctor, $alert, $data['note'] ?? null), 404);
+
+        return redirect()->route('clinic.patients.show', $user)->with('clinic_success', 'alert_reviewed');
     }
 
     public function createInvite(Request $request): RedirectResponse

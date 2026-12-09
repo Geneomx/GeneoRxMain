@@ -114,6 +114,9 @@ Route::middleware(['auth', 'doctor'])->prefix('clinic')->name('clinic.')->group(
     Route::post('/invites', [ClinicController::class, 'createInvite'])
         ->middleware('throttle:20,1')->name('invites.store');
     Route::post('/invites/{invite}/revoke', [ClinicController::class, 'revokeInvite'])->name('invites.revoke');
+    Route::get('/patients/{user}', [ClinicController::class, 'patient'])->name('patients.show');
+    Route::post('/patients/{user}/alerts/{alert}/review', [ClinicController::class, 'reviewAlert'])
+        ->where('alert', '[A-Za-z0-9_-]{1,40}')->middleware('throttle:60,1')->name('patients.alerts.review');
     Route::post('/patients/{user}/messages', [ClinicController::class, 'startThread'])
         ->middleware('throttle:30,1')->name('patients.message');
 });

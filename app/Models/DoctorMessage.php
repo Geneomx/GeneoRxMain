@@ -116,6 +116,7 @@ class DoctorMessage extends Model
     {
         return [
             'id' => $this->id,
+            'doctor_id' => $this->doctor_id,
             'doctor' => $this->doctor?->name,
             'doctor_specialty' => $this->doctor?->specialty,
             'body' => $this->body,

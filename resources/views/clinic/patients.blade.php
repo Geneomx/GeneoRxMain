@@ -89,7 +89,18 @@
         <strong style="font-size:15px;">{{ $link->user?->name ?? 'Deleted account' }}</strong>
         <span class="stack" style="gap:8px;">
           @if (\App\Models\DoctorShare::allows($link->user_id, $doctor->id))
+            @php($mat = (array) (($link->user?->profile?->portal_state ?? [])['maternity'] ?? []))
+            @php($counts = $link->user ? \App\Support\MaternalCare::openAlertCounts($link->user) : ['open' => 0, 'urgent' => 0])
+            @if ($stage = \App\Support\MaternalCare::stageLabel($mat))
+              <span class="muted">{{ $stage }}</span>
+            @endif
+            @if ($counts['urgent'] > 0)
+              <span class="badge badge-danger">{{ $counts['urgent'] }} urgent</span>
+            @elseif ($counts['open'] > 0)
+              <span class="badge badge-warn">{{ $counts['open'] }} to review</span>
+            @endif
             <span class="badge badge-teal">Shares summary</span>
+            <a class="btn btn-ghost btn-sm" href="{{ route('clinic.patients.show', $link->user_id) }}">Open record</a>
           @endif
           <span class="muted">Linked {{ $link->linked_at?->diffForHumans() }}</span>
         </span>

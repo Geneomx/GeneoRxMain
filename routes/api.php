@@ -103,6 +103,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invites', [ClinicApiController::class, 'createInvite'])->middleware('throttle:20,1');
         Route::post('/invites/{invite}/revoke', [ClinicApiController::class, 'revokeInvite']);
         Route::get('/patients', [ClinicApiController::class, 'patients']);
+        Route::get('/patients/{user}/maternity', [ClinicApiController::class, 'patientMaternity']);
+        Route::post('/patients/{user}/alerts/{alert}/review', [ClinicApiController::class, 'reviewAlert'])
+            ->where('alert', '[A-Za-z0-9_-]{1,40}')->middleware('throttle:60,1');
         Route::post('/patients/{user}/messages', [ClinicApiController::class, 'startThread'])
             ->middleware('throttle:30,1');
     });

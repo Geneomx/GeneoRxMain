@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\AnalyticsService;
 use App\Support\IntroSlides;
+use App\Support\MaternalCare;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -295,7 +296,9 @@ class HomeController extends Controller
             }
 
             $mergedPortal = $profile->portal_state ?? [];
+            $portalBefore = $mergedPortal;
             $portalChanged = false;
+            $newMaternalAlerts = [];
             if (array_key_exists('medications', $validated) && is_array($validated['medications'])) {
                 $details = [];
                 foreach ($validated['medications'] as $med) {
@@ -319,6 +322,8 @@ class HomeController extends Controller
                     }
                 }
                 $portalChanged = true;
+                // GeneoRx Maternal: run the early-warning rules and stamp who will be told.
+                $newMaternalAlerts = MaternalCare::onSave($user, $portalBefore, $mergedPortal, $validated['portal_state']);
             }
             foreach (['consent', 'aiConsent'] as $consentKey) {
                 if (array_key_exists('account', $validated) && is_array($validated['account'] ?? null) && array_key_exists($consentKey, $validated['account'] ?? [])) {
@@ -337,6 +342,10 @@ class HomeController extends Controller
 
             if (array_key_exists('checkins', $validated) && is_array($validated['checkins'])) {
                 $this->syncCheckins($user, $profile, $validated);
+            }
+
+            if ($newMaternalAlerts !== []) {
+                DB::afterCommit(fn () => MaternalCare::notifyDoctors($user, $newMaternalAlerts));
             }
 
             return response()->json(['success' => true, 'message' => 'Profile saved successfully']);

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\CareLinks;
 use App\Support\ConsultAlerts;
 use App\Support\ConsultChat;
+use App\Support\MaternalCare;
 use App\Support\PatientSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -228,13 +229,60 @@ class ClinicApiController extends Controller
     /** GET /api/mobile/clinic/patients — linked patients, newest link first. */
     public function patients(Request $request): JsonResponse
     {
-        $links = CareLink::active()->with('user')
+        $links = CareLink::active()->with('user.profile')
             ->where('doctor_id', $this->doctor($request)->id)
             ->latest('linked_at')->get();
 
         return response()->json([
-            'patients' => $links->map(fn (CareLink $l) => $l->toDoctorArray())->values(),
+            'patients' => $links->map(fn (CareLink $l) => $l->toDoctorArray() + self::maternityBrief($l))->values(),
         ]);
+    }
+
+    /** Stage and open alerts, only for a patient who shares with this doctor. */
+    private static function maternityBrief(CareLink $link): array
+    {
+        if (! $link->user || ! DoctorShare::allows($link->user_id, $link->doctor_id)) {
+            return ['maternity' => null];
+        }
+        $m = (array) (($link->user->profile?->portal_state ?? [])['maternity'] ?? []);
+
+        return ['maternity' => [
+            'status' => $m['pregnancy']['status'] ?? null,
+            'week' => MaternalCare::pregnancyWeek($m),
+            'stage' => MaternalCare::stageLabel($m),
+            'alerts' => MaternalCare::openAlertCounts($link->user),
+        ]];
+    }
+
+    /**
+     * GET /api/mobile/clinic/patients/{user}/maternity
+     *
+     * A linked patient's pregnancy, readings, check-ins and alerts, while
+     * they share with this doctor. Same shape the phone stores.
+     */
+    public function patientMaternity(Request $request, User $user): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id), 403, 'This patient is not linked to you.');
+
+        if (! DoctorShare::allows($user->id, $doctor->id)) {
+            return response()->json(['message' => 'This patient has not shared their health data with you.', 'code' => 'not_shared'], 403);
+        }
+
+        return response()->json(['patient' => ['id' => $user->id, 'name' => $user->name], 'maternity' => MaternalCare::snapshot($user)]);
+    }
+
+    /** POST /api/mobile/clinic/patients/{user}/alerts/{alert}/review {note?} */
+    public function reviewAlert(Request $request, User $user, string $alert): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id) && DoctorShare::allows($user->id, $doctor->id), 403);
+
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+
+        abort_unless(MaternalCare::reviewAlert($user, $doctor, $alert, $data['note'] ?? null), 404);
+
+        return response()->json(['ok' => true]);
     }
 
     /**
