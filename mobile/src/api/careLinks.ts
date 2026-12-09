@@ -25,6 +25,11 @@ export function claimDoctorCode(code: string, share: boolean) {
   });
 }
 
+/** Ends the link. The doctor can no longer message first or see shared data. */
+export function unlinkDoctor(linkId: number) {
+  return apiRequest<{ ok: boolean }>(`/mobile/care-links/${linkId}`, { method: 'DELETE' });
+}
+
 export function fetchCareLinks() {
   return apiRequest<{ links: CareLink[] }>('/mobile/care-links', { method: 'GET' });
 }

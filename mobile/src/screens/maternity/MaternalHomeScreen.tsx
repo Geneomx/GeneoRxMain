@@ -17,6 +17,8 @@ import { healthStatus } from '@/maternity/health';
 import { useMaternalCare } from '@/maternity/useMaternalCare';
 import { appointmentDate, hhmm, nextDose, splitAppointments } from '@/maternity/care';
 import { formatTime } from '@/screens/maternity/MaternalMedicationsScreen';
+import { useDoctorThreads } from '@/screens/maternity/MaternalMessagesScreen';
+import { latestTurn } from '@/maternity/messages';
 import { postpartumWeeks, pregnancyProgress } from '@/maternity/pregnancy';
 import { maternity as m } from '@/theme/maternity';
 import type { MaternityRootParamList } from '@/navigation/MaternityTabs';
@@ -39,6 +41,10 @@ export const MaternalHomeScreen: React.FC = () => {
     const d = appointmentDate(nextVisit.startsAt);
     return `${nextVisit.title} · ${d.toLocaleDateString(language, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}`;
   })() : t('appt.none_booked');
+  const { threads } = useDoctorThreads();
+  const waiting = (threads ?? []).filter(th => th.status !== 'closed' && latestTurn(th).from === 'doctor');
+  const msgLine = waiting[0] ? t('msg.new_from', { doctor: waiting[0].doctor ?? t('msg.any_doctor') })
+    : threads?.length ? t('msg.up_to_date') : t('maternal.task_msg_sub');
   const { pregnancy } = usePregnancy();
   const { health, epds, checkedInToday } = useMaternalHealth();
   const status = healthStatus(health);
@@ -101,7 +107,8 @@ export const MaternalHomeScreen: React.FC = () => {
         <MRow icon="pill" iconBg={m.successBg} iconColor={m.successFill} title={t('maternal.task_meds')} subtitle={medsLine} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMedications' })}
           right={allTaken ? <MaternalIcon name="check" size={20} color={m.successFill} strokeWidth={2.6} /> : undefined} />
         <MRow icon="calendar" iconBg={m.lavender} iconColor={m.primary} title={t('maternal.task_appt')} subtitle={visitLine} onPress={() => navigation.navigate('Appointments')} />
-        <MRow icon="mail" iconBg={m.dangerBg} iconColor={m.danger} title={t('maternal.task_msg')} subtitle={t('maternal.task_msg_sub')} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMessages' })} />
+        <MRow icon="mail" iconBg={m.dangerBg} iconColor={m.danger} title={t('maternal.task_msg')} subtitle={msgLine} onPress={() => navigation.navigate('Tabs', { screen: 'MaternalMessages' })}
+          right={waiting.length ? <View style={styles.badge}><Text style={styles.badgeText}>{waiting.length}</Text></View> : undefined} />
       </View>
     </ScrollView>
   </SafeAreaView>;
@@ -153,4 +160,6 @@ const styles = StyleSheet.create({
   small: { fontSize: 13, lineHeight: 18, color: m.textMuted },
   tasksHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: m.text },
+  badge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: m.primary, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 12, fontWeight: '800', color: m.onPrimary },
 });

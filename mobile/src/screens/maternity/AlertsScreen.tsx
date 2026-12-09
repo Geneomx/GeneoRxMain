@@ -44,7 +44,9 @@ export const AlertsScreen: React.FC<NativeStackScreenProps<MaternityRootParamLis
             </View>
           </View>
           <Text style={styles.body}>{t(`al.reason.${a.reason}`)}</Text>
-          {done ? <Text style={styles.small}>✓ {t(a.status === 'reviewed' ? 'al.reviewed' : 'al.acknowledged')}</Text> : null}
+          {done ? <Text style={styles.small}>✓ {a.status === 'reviewed' && a.reviewedBy ? t('al.reviewed_by', { doctor: a.reviewedBy }) : t(a.status === 'reviewed' ? 'al.reviewed' : 'al.acknowledged')}</Text> : null}
+          {a.reviewNote ? <Text style={styles.detail}>“{a.reviewNote}”</Text> : null}
+          {!done && a.notifiedAt ? <Text style={styles.small}>{t('al.notified')}</Text> : null}
           <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setOpen(expanded ? null : a.id)} style={styles.link}>
             <Text style={styles.linkText}>{t(expanded ? 'al.hide_details' : 'al.view_details')}</Text>
           </Pressable>
@@ -66,7 +68,7 @@ export const AlertsScreen: React.FC<NativeStackScreenProps<MaternityRootParamLis
       </>}
 
       <Text accessibilityRole="header" style={styles.section}>{t('al.help')}</Text>
-      <WhenToGetHelp onCareTeam={() => navigation.navigate('ComingSoon', { title: t('maternal.more.care_team') })} />
+      <WhenToGetHelp onCareTeam={() => navigation.navigate('CareTeam')} />
       <Text style={styles.note}>{t('al.not_diagnosis')}</Text>
     </ScrollView>
   </SafeAreaView>;
@@ -98,7 +100,7 @@ export const UrgentHelpScreen: React.FC<NativeStackScreenProps<MaternityRootPara
       <Text accessibilityRole="header" style={styles.urgentTitle}>{t('urgent.title')}</Text>
       <Text style={[styles.body, { textAlign: 'center' }]}>{t('urgent.body')}</Text>
       <MButton title={t('al.call', { number: EMERGENCY_NUMBER })} icon="phone" style={{ backgroundColor: m.danger }} onPress={() => { void Linking.openURL(`tel:${EMERGENCY_NUMBER}`); }} />
-      <WhenToGetHelp onCareTeam={() => navigation.navigate('ComingSoon', { title: t('maternal.more.care_team') })} />
+      <WhenToGetHelp onCareTeam={() => navigation.navigate('CareTeam')} />
       <MButton title={t('urgent.ok')} variant="outline" onPress={() => navigation.replace('Alerts')} />
     </ScrollView>
   </SafeAreaView>;

@@ -18,6 +18,8 @@ import { MaternalMedicationsScreen } from '@/screens/maternity/MaternalMedicatio
 import { AppointmentsScreen } from '@/screens/maternity/AppointmentsScreen';
 import { SupportNowScreen, WellnessCheckInScreen } from '@/screens/maternity/WellnessCheckInScreen';
 import { PostpartumTopicScreen } from '@/screens/maternity/PostpartumTopicScreen';
+import { MaternalMessagesScreen, MaternalThreadScreen } from '@/screens/maternity/MaternalMessagesScreen';
+import { CareTeamScreen } from '@/screens/maternity/CareTeamScreen';
 import type { PostpartumTopic } from '@/maternity/postpartumContent';
 import { ProfileStack } from '@/navigation/ProfileStack';
 import { useAuth } from '@/auth/AuthContext';
@@ -51,6 +53,8 @@ export type MaternityRootParamList = {
   DailyCheckIn: undefined;
   Alerts: undefined;
   UrgentHelp: undefined;
+  CareTeam: undefined;
+  MaternalThread: { id?: number; doctorId?: number; doctorName?: string };
 };
 
 const Tabs = createBottomTabNavigator<MaternityTabsParamList>();
@@ -101,24 +105,18 @@ const ComingSoonBody: React.FC<{ title: string; onBack?: () => void }> = ({ titl
 const ComingSoonScreen: React.FC<NativeStackScreenProps<MaternityRootParamList, 'ComingSoon'>> = ({ route, navigation }) =>
   <ComingSoonBody title={route.params.title} onBack={() => navigation.goBack()} />;
 
-const tabPlaceholder = (key: string) => {
-  const Screen: React.FC = () => { const { t } = useTranslation(); return <ComingSoonBody title={t(key)} />; };
-  return Screen;
-};
-const MessagesTab = tabPlaceholder('maternal.tab.messages');
 
 const MoreScreen: React.FC = () => {
   const { t } = useTranslation();
   const { signOut } = useAuth();
   const { setMode } = useAppMode();
   const navigation = useNavigationRoot();
-  const soon = (key: string) => navigation.navigate('ComingSoon', { title: t(key) });
   const rows: { icon: MaternalIconName; key: string; onPress: () => void }[] = [
     { icon: 'mother', key: 'maternal.edit_details', onPress: () => navigation.navigate('PregnancySetup') },
     { icon: 'pulse', key: 'maternal.more.health', onPress: () => navigation.navigate('MyHealth') },
     { icon: 'warning', key: 'maternal.more.alerts', onPress: () => navigation.navigate('Alerts') },
     { icon: 'calendar', key: 'maternal.more.appointments', onPress: () => navigation.navigate('Appointments') },
-    { icon: 'team', key: 'maternal.more.care_team', onPress: () => soon('maternal.more.care_team') },
+    { icon: 'team', key: 'maternal.more.care_team', onPress: () => navigation.navigate('CareTeam') },
     { icon: 'heart', key: 'maternal.more.wellness', onPress: () => navigation.navigate('WellnessCheckIn') },
     { icon: 'user', key: 'maternal.more.profile', onPress: () => navigation.navigate('Profile') },
   ];
@@ -145,7 +143,7 @@ const MaternityTabBarScreens: React.FC = () => (
     <Tabs.Screen name="MaternalHome" component={MaternalHomeScreen} />
     <Tabs.Screen name="MaternalPregnancy" component={MyPregnancyScreen} />
     <Tabs.Screen name="MaternalMedications" component={MaternalMedicationsScreen} />
-    <Tabs.Screen name="MaternalMessages" component={MessagesTab} />
+    <Tabs.Screen name="MaternalMessages" component={MaternalMessagesScreen} />
     <Tabs.Screen name="MaternalMore" component={MoreScreen} />
   </Tabs.Navigator>
 );
@@ -165,6 +163,8 @@ export const MaternityTabs: React.FC = () => (
     <Root.Screen name="PostpartumTopic" component={PostpartumTopicScreen} />
     <Root.Screen name="DailyCheckIn" component={DailyCheckInScreen} />
     <Root.Screen name="Alerts" component={AlertsScreen} />
+    <Root.Screen name="CareTeam" component={CareTeamScreen} />
+    <Root.Screen name="MaternalThread" component={MaternalThreadScreen} />
     <Root.Screen name="UrgentHelp" component={UrgentHelpScreen} options={{ gestureEnabled: false }} />
   </Root.Navigator>
 );

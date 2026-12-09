@@ -140,7 +140,7 @@ export const SupportNowScreen: React.FC<NativeStackScreenProps<MaternityRootPara
       <MRow icon="phone" iconBg={m.danger} iconColor="#FFFFFF" title={t('support.danger')} subtitle={t('support.danger_sub', { number: EMERGENCY_NUMBER })}
         onPress={() => call(EMERGENCY_NUMBER)} right={<Text style={styles.callText}>{t('al.call', { number: EMERGENCY_NUMBER })}</Text>} />
       <MRow icon="team" iconBg={m.lavender} iconColor={m.primary} title={t('al.call_team')} subtitle={t('support.team_sub')}
-        onPress={() => navigation.navigate('ComingSoon', { title: t('maternal.more.care_team') })} />
+        onPress={() => navigation.navigate('CareTeam')} />
       <MButton title={t('urgent.ok')} variant="outline" onPress={() => navigation.goBack()} />
     </ScrollView>
   </SafeAreaView>;

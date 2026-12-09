@@ -38,10 +38,14 @@ export interface ConsultTurn {
 
 export interface DoctorMessage {
   id: number;
+  /** Null for "any available doctor". Missing on servers older than the care team. */
+  doctor_id?: number | null;
   doctor: string | null;
   doctor_specialty: string | null;
   body: string;
   status: DoctorMessageStatus;
+  /** Who started it: a linked doctor can write first. */
+  opened_by?: 'patient' | 'doctor';
   /** The whole conversation, oldest first, opening question included. */
   thread: ConsultTurn[];
   /** The newest doctor turn. Kept for older builds; `thread` supersedes it. */

@@ -52,6 +52,11 @@ export interface MaternalAlert {
   createdAt: string;
   /** e.g. "152/96 mmHg" or "Headache, Blurred vision" */
   detail?: string | null;
+  /** Set by the server when a linked doctor was told. */
+  notifiedAt?: string | null;
+  /** Set when a doctor marks it reviewed. */
+  reviewedBy?: string | null;
+  reviewNote?: string | null;
 }
 
 export interface MaternityUnits { weight: 'lb' | 'kg'; glucose: 'mg' | 'mmol' }
@@ -112,7 +117,8 @@ export function readHealth(portalState: Record<string, unknown> | null | undefin
     const createdAt = str(a.createdAt);
     if (!createdAt || (a.severity !== 'needs_review' && a.severity !== 'urgent')) return [];
     const status = (['open', 'acknowledged', 'reviewed'].includes(a.status as string) ? a.status : 'open') as AlertStatus;
-    return [{ id, severity: a.severity as AlertSeverity, reason: a.reason as AlertReason, status, createdAt, detail: str(a.detail) }];
+    return [{ id, severity: a.severity as AlertSeverity, reason: a.reason as AlertReason, status, createdAt, detail: str(a.detail),
+      notifiedAt: str(a.notifiedAt), reviewedBy: str(a.reviewedBy), reviewNote: str(a.reviewNote) }];
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const u = obj(root.units);
   return { vitals, labs, checkins, alerts, units: { weight: u.weight === 'kg' ? 'kg' : 'lb', glucose: u.glucose === 'mmol' ? 'mmol' : 'mg' } };
