@@ -8,6 +8,9 @@ import { AppText as Text } from '@/components/AppText';
 import { MaternalIcon, type MaternalIconName } from '@/components/maternity/MaternalIcon';
 import { MHeader, MRow } from '@/components/maternity/MaternalUI';
 import { MaternalHomeScreen } from '@/screens/maternity/MaternalHomeScreen';
+import { MyPregnancyScreen } from '@/screens/maternity/MyPregnancyScreen';
+import { PregnancySetupScreen } from '@/screens/maternity/PregnancySetupScreen';
+import { PregnancyTopicScreen } from '@/screens/maternity/PregnancyTopicScreen';
 import { ProfileStack } from '@/navigation/ProfileStack';
 import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -23,11 +26,15 @@ export type MaternityTabsParamList = {
   MaternalMore: undefined;
 };
 
+export type PregnancyTopic = 'baby' | 'symptoms' | 'care' | 'education';
+
 /** Tabs plus the screens opened over them. */
 export type MaternityRootParamList = {
   Tabs: NavigatorScreenParams<MaternityTabsParamList> | undefined;
   ComingSoon: { title: string };
   Profile: undefined;
+  PregnancySetup: { status?: 'pregnant' | 'postpartum' } | undefined;
+  PregnancyTopic: { topic: PregnancyTopic; week: number };
 };
 
 const Tabs = createBottomTabNavigator<MaternityTabsParamList>();
@@ -82,7 +89,6 @@ const tabPlaceholder = (key: string) => {
   const Screen: React.FC = () => { const { t } = useTranslation(); return <ComingSoonBody title={t(key)} />; };
   return Screen;
 };
-const PregnancyTab = tabPlaceholder('maternal.tab.maternal');
 const MedicationsTab = tabPlaceholder('maternal.tab.medications');
 const MessagesTab = tabPlaceholder('maternal.tab.messages');
 
@@ -93,6 +99,7 @@ const MoreScreen: React.FC = () => {
   const navigation = useNavigationRoot();
   const soon = (key: string) => navigation.navigate('ComingSoon', { title: t(key) });
   const rows: { icon: MaternalIconName; key: string; onPress: () => void }[] = [
+    { icon: 'mother', key: 'maternal.edit_details', onPress: () => navigation.navigate('PregnancySetup') },
     { icon: 'pulse', key: 'maternal.more.health', onPress: () => soon('maternal.more.health') },
     { icon: 'warning', key: 'maternal.more.alerts', onPress: () => soon('maternal.more.alerts') },
     { icon: 'calendar', key: 'maternal.more.appointments', onPress: () => soon('maternal.more.appointments') },
@@ -121,7 +128,7 @@ function useNavigationRoot() { return useNavigation<NativeStackNavigationProp<Ma
 const MaternityTabBarScreens: React.FC = () => (
   <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={props => <MaternalTabBar {...props} />}>
     <Tabs.Screen name="MaternalHome" component={MaternalHomeScreen} />
-    <Tabs.Screen name="MaternalPregnancy" component={PregnancyTab} />
+    <Tabs.Screen name="MaternalPregnancy" component={MyPregnancyScreen} />
     <Tabs.Screen name="MaternalMedications" component={MedicationsTab} />
     <Tabs.Screen name="MaternalMessages" component={MessagesTab} />
     <Tabs.Screen name="MaternalMore" component={MoreScreen} />
@@ -134,6 +141,8 @@ export const MaternityTabs: React.FC = () => (
     <Root.Screen name="Tabs" component={MaternityTabBarScreens} />
     <Root.Screen name="ComingSoon" component={ComingSoonScreen} />
     <Root.Screen name="Profile" component={ProfileStack} />
+    <Root.Screen name="PregnancySetup" component={PregnancySetupScreen} />
+    <Root.Screen name="PregnancyTopic" component={PregnancyTopicScreen} />
   </Root.Navigator>
 );
 

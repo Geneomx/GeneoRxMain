@@ -11,6 +11,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppMode } from '@/store/AppModeContext';
 import { claimDoctorCode } from '@/api/careLinks';
+import { usePregnancy } from '@/maternity/usePregnancy';
+import { postpartumWeeks, pregnancyProgress } from '@/maternity/pregnancy';
 import { maternity as m } from '@/theme/maternity';
 import type { MaternityRootParamList } from '@/navigation/MaternityTabs';
 
@@ -22,6 +24,11 @@ export const MaternalHomeScreen: React.FC = () => {
   const { user } = useAuth();
   const navigation = useNavigation<Nav>();
   useClaimPendingDoctorCode();
+  const { pregnancy } = usePregnancy();
+  const ppWeeks = pregnancy?.status === 'postpartum' ? postpartumWeeks(pregnancy.deliveryDate) : null;
+  const progress = pregnancy?.status === 'pregnant' ? pregnancyProgress(pregnancy.dueDate) : null;
+  const stageLine = ppWeeks !== null ? t('maternal.weeks_postpartum', { n: ppWeeks })
+    : progress ? t('maternal.weeks_pregnant', { n: progress.week }) : null;
   const first = (user?.name || '').trim().split(/\s+/)[0] || '';
   const hour = new Date().getHours();
   const greetingKey = hour < 12 ? 'maternal.greeting_morning' : hour < 18 ? 'maternal.greeting_afternoon' : 'maternal.greeting_evening';
@@ -40,11 +47,14 @@ export const MaternalHomeScreen: React.FC = () => {
         </View>
       </View>
       <Text accessibilityRole="header" style={styles.greeting}>{t(greetingKey, { name: first }).replace(/,\s*$/, '')}</Text>
-      <MCard style={{ backgroundColor: m.lavenderSoft, borderColor: '#E2D3EA' }}>
+      {stageLine ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Tabs', { screen: 'MaternalPregnancy' })} hitSlop={6}>
+        <Text style={styles.stage}>{stageLine}</Text>
+      </Pressable> : null}
+      {pregnancy ? null : <MCard style={{ backgroundColor: m.lavenderSoft, borderColor: '#E2D3EA' }}>
         <Text style={styles.cardTitle}>{t('maternal.setup_title')}</Text>
         <Text style={styles.body}>{t('maternal.setup_body')}</Text>
-        <MButton title={t('maternal.setup_title')} onPress={() => soon(t('maternal.setup_title'))} style={{ marginTop: 4 }} />
-      </MCard>
+        <MButton title={t('maternal.setup_title')} onPress={() => navigation.navigate('PregnancySetup')} style={{ marginTop: 4 }} />
+      </MCard>}
       <MCard style={styles.status}>
         <View style={styles.statusIcon}><MaternalIcon name="pulse" size={20} color={m.textMuted} strokeWidth={2.2} /></View>
         <View style={{ flex: 1, gap: 2 }}>
@@ -102,6 +112,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#E9DCEF', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 16, fontWeight: '700', color: m.primary },
+  stage: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: m.primary, marginTop: -8 },
   greeting: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: m.text },
   cardTitle: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: m.text },
   body: { fontSize: 14, lineHeight: 20, color: m.textMuted },
