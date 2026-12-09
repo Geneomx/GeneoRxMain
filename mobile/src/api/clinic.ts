@@ -143,3 +143,87 @@ export async function fetchPatientSummary(patientId: number): Promise<PatientSum
 export function closeThread(id: number): Promise<{ ok: boolean }> {
   return apiRequest(`/mobile/clinic/messages/${id}/close`, { method: 'POST' });
 }
+
+// ── GeneoRx Maternal: invite codes and linked patients ──────────────────
+
+export interface DoctorInviteCode {
+  id: number;
+  code: string;
+  /** geneorx://join?code=… — what the QR holds. */
+  join_url: string;
+  status: 'active' | 'revoked' | 'expired' | 'used_up' | string;
+  expires_at: string | null;
+  max_uses: number | null;
+  uses: number;
+  revoked_at: string | null;
+  created_at: string | null;
+}
+
+export interface LinkedPatient {
+  id: number;
+  patient_id: number;
+  patient: string | null;
+  role?: string | null;
+  linked_at: string | null;
+  summary_shared: boolean;
+  /** Null when the patient does not share with this doctor. */
+  maternity: {
+    status: 'pregnant' | 'postpartum' | null;
+    week: number | null;
+    stage: string | null;
+    alerts: { open: number; urgent: number };
+  } | null;
+}
+
+/** The patient's maternity record, in the same shape the phone stores it (maps keyed by id). */
+export interface PatientMaternity {
+  pregnancy: Record<string, unknown> | null;
+  vitals: Record<string, Record<string, unknown>>;
+  labs: Record<string, Record<string, unknown>>;
+  checkins: Record<string, Record<string, unknown>>;
+  alerts: Record<string, Record<string, unknown>>;
+  epds: Record<string, Record<string, unknown>>;
+  meds: Record<string, Record<string, unknown>>;
+  appointments: Record<string, Record<string, unknown>>;
+  units: Record<string, unknown> | null;
+}
+
+export async function fetchInvites(): Promise<DoctorInviteCode[]> {
+  const res = await apiRequest<{ invites: DoctorInviteCode[] }>('/mobile/clinic/invites');
+  return res.invites ?? [];
+}
+
+export async function createInvite(input: { expiresInDays?: number | null; maxUses?: number | null } = {}): Promise<DoctorInviteCode> {
+  const res = await apiRequest<{ invite: DoctorInviteCode }>('/mobile/clinic/invites', {
+    method: 'POST',
+    body: { expires_in_days: input.expiresInDays ?? null, max_uses: input.maxUses ?? null },
+  });
+  return res.invite;
+}
+
+export async function revokeInvite(id: number): Promise<DoctorInviteCode> {
+  const res = await apiRequest<{ invite: DoctorInviteCode }>(`/mobile/clinic/invites/${id}/revoke`, { method: 'POST' });
+  return res.invite;
+}
+
+export async function fetchLinkedPatients(): Promise<LinkedPatient[]> {
+  const res = await apiRequest<{ patients: LinkedPatient[] }>('/mobile/clinic/patients');
+  return res.patients ?? [];
+}
+
+/** 403 with code 'not_shared' when the patient has not shared with this doctor. */
+export async function fetchPatientMaternity(patientId: number): Promise<{ patient: { id: number; name: string }; maternity: PatientMaternity }> {
+  return apiRequest(`/mobile/clinic/patients/${patientId}/maternity`);
+}
+
+export function reviewMaternalAlert(patientId: number, alertId: string, note?: string | null): Promise<{ ok: boolean }> {
+  return apiRequest(`/mobile/clinic/patients/${patientId}/alerts/${encodeURIComponent(alertId)}/review`, {
+    method: 'POST',
+    body: { note: note || null },
+  });
+}
+
+/** A doctor writes first to a linked patient. */
+export function messagePatient(patientId: number, body: string): Promise<{ ok: boolean; thread: ClinicThread }> {
+  return apiRequest(`/mobile/clinic/patients/${patientId}/messages`, { method: 'POST', body: { body } });
+}

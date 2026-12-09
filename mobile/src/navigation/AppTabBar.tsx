@@ -24,6 +24,7 @@ const TAB_LABEL_KEYS: Record<TabKey, string> = {
   Profile: 'mobile.tab.profile',
   Appointments: 'clinic.tab.appointments',
   Messages: 'clinic.tab.messages',
+  Patients: 'clinic.tab.patients',
 };
 
 const ICON_SIZE = 22;
