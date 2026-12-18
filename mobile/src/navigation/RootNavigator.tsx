@@ -17,12 +17,10 @@ import { MaternityAuthStack } from './MaternityAuthStack';
 import { MaternityTabs } from './MaternityTabs';
 import { ModeChooserScreen } from '@/screens/maternity/ModeChooserScreen';
 import { useAppMode } from '@/store/AppModeContext';
+import { useFlow } from '@/store/FlowContext';
 import { VerifyEmailScreen } from '@/screens/VerifyEmailScreen';
 import { Loader } from '@/components/Loader';
 import { colors } from '@/theme';
-
-// The check-in step lives at index 5 (CheckinStepScreen) inside the Guided tab.
-const CHECKIN_STEP = 5;
 
 // Container-level ref so a notification tap can navigate before any screen mounts.
 export const navigationRef = createNavigationContainerRef<ReactNavigation.RootParamList>();
@@ -60,7 +58,8 @@ const navTheme = {
 
 export const RootNavigator: React.FC = () => {
   const { token, loading, isGuest, emailVerified } = useAuth();
-  const { setStep, hydrated } = useWizard();
+  const { hydrated } = useWizard();
+  const flow = useFlow();
   const { data: profile } = useProfile();
   const { mode, signedInMode, ready: modeReady } = useAppMode();
   const [navReady, setNavReady] = useState(false);
@@ -95,10 +94,11 @@ export const RootNavigator: React.FC = () => {
     handledResponseId.current = id;
     const screen = lastResponse.notification.request.content.data?.screen as string | undefined;
     if (screen === 'checkin' && navigationRef.isReady()) {
-      setStep(CHECKIN_STEP);
+      // A new account does its first visit before any weekly check-in.
+      if (flow.firstPending) flow.startFirst(); else flow.startWeekly();
       navigationRef.navigate('Guided' as never);
     }
-  }, [lastResponse, navReady, isSignedIn, setStep]);
+  }, [lastResponse, navReady, isSignedIn, flow.ready]);
 
   if (loading || !modeReady || (token && !hydrated)) return <Loader />;
   // Signed out with no choice yet: GeneoRx Maternal or medication tracking comes before any sign-in.

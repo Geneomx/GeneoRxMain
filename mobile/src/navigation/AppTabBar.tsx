@@ -7,161 +7,64 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type { AppTabsParamList } from '@/navigation/AppTabs';
 import type { ClinicTabsParamList } from '@/navigation/ClinicTabs';
 import { TAB_BAR_HEIGHT } from '@/hooks/useResponsiveLayout';
-import { colors, shadow, touchMin } from '@/theme';
-import { useWizard } from '@/store/WizardContext';
-import { dashboardPalette as palette } from '@/theme/dashboard';
+import { colors, touchMin } from '@/theme';
 
 /**
- * This bar is shared by the patient tabs and the clinician's two, so the order
- * comes from whichever navigator rendered it rather than a list here — a fixed
- * list silently rendered nothing at all for the clinic.
+ * This bar is shared by the patient tabs and the clinician's, so the order
+ * comes from whichever navigator rendered it rather than a list here.
  */
 type TabKey = keyof AppTabsParamList | keyof ClinicTabsParamList;
 
-const TAB_LABEL_KEYS: Record<TabKey, string> = {
-  Home: 'mobile.tab.home',
-  Guided: 'mobile.tab.guided',
-  Profile: 'mobile.tab.profile',
-  Appointments: 'clinic.tab.appointments',
-  Messages: 'clinic.tab.messages',
-  Patients: 'clinic.tab.patients',
+/** English follows the flow picture; other languages keep the words they already have. */
+const TAB_LABEL_KEYS: Record<TabKey, { en: string; other: string }> = {
+  Home: { en: 'flow.tab.home', other: 'mobile.tab.home' },
+  Progress: { en: 'mobile.tab.progress', other: 'step.6' },
+  Report: { en: 'mobile.tab.report', other: 'step.8' },
+  Profile: { en: 'flow.tab.profile', other: 'mobile.tab.profile' },
+  Guided: { en: 'mobile.tab.guided', other: 'mobile.tab.guided' },
+  Appointments: { en: 'clinic.tab.appointments', other: 'clinic.tab.appointments' },
+  Messages: { en: 'clinic.tab.messages', other: 'clinic.tab.messages' },
+  Patients: { en: 'clinic.tab.patients', other: 'clinic.tab.patients' },
 };
-
-const ICON_SIZE = 22;
-const ICON_SIZE_COMPACT = 24;
+/** Routes that are reached from buttons, not from the bar. The bar hides while one is open. */
+const HIDDEN: string[] = ['Guided'];
+const MUTED = '#5B6B70';
 
 export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
-  const { t } = useTranslation();
-  const { openPlanHub } = useWizard();
+  const { t, language } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const navigationScale = Math.min(fontScale, 1.5);
-  const iconOnly = false;
   const bottomInset = Math.max(insets.bottom, 8);
+  if (HIDDEN.includes(state.routes[state.index].name)) return null;
 
   return (
-    <View style={[styles.wrap, { minHeight: TAB_BAR_HEIGHT + bottomInset, height: Math.max(TAB_BAR_HEIGHT, 40 + 34 * navigationScale) + bottomInset, paddingBottom: bottomInset }]}>
-      <View style={styles.row}>
-        {state.routes.map((route, index) => {
-          const focused = state.index === index;
-          const { options } = descriptors[route.key];
-          const icon = options.tabBarIcon?.({
-            focused,
-            color: focused ? colors.onPine : palette.muted,
-            size: iconOnly ? ICON_SIZE_COMPACT : ICON_SIZE,
-          });
-
-          const label = t(TAB_LABEL_KEYS[route.name as TabKey] ?? route.name);
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!event.defaultPrevented && route.name === 'Guided') openPlanHub();
-            if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={focused ? { selected: true } : {}}
-              onPress={onPress}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-              style={styles.item}
-            >
-              <View style={[styles.pill, focused ? styles.pillOn : styles.pillOff]}>
-                <View style={[styles.iconWrap, focused && styles.iconWrapFocused, iconOnly && styles.iconWrapLarge]}>{icon}</View>
-                {!iconOnly ? (
-                  <Text
-                    maxFontSizeMultiplier={1.5}
-                    numberOfLines={1}
-                    style={[styles.label, focused ? styles.labelOn : styles.labelOff]}
-                  >
-                    {label}
-                  </Text>
-                ) : null}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={[styles.wrap, { minHeight: TAB_BAR_HEIGHT + bottomInset, height: Math.max(TAB_BAR_HEIGHT, 34 + 30 * navigationScale) + bottomInset, paddingBottom: bottomInset }]}>
+      {state.routes.map((route, index) => {
+        if (HIDDEN.includes(route.name)) return null;
+        const focused = state.index === index;
+        const color = focused ? colors.primary : MUTED;
+        const icon = descriptors[route.key].options.tabBarIcon?.({ focused, color, size: 24 });
+        const keys = TAB_LABEL_KEYS[route.name as TabKey];
+        const label = keys ? t(language === 'en' ? keys.en : keys.other) : route.name;
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+        };
+        return (
+          <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={focused ? { selected: true } : {}}
+            onPress={onPress} onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })} style={({ pressed }) => [styles.item, pressed && { opacity: 0.6 }]}>
+            {icon}
+            <Text maxFontSizeMultiplier={1.5} numberOfLines={1} style={[styles.label, { color }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: colors.background,
-    paddingTop: 6,
-    paddingHorizontal: 16,
-  },
-  row: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 4,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 34,
-    padding: 6,
-    ...shadow.raised,
-  },
-  item: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: touchMin - 8,
-    alignItems: 'center',
-  },
-  pill: {
-    width: '100%',
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 2,
-    borderRadius: 28,
-    borderWidth: 0,
-    gap: 3,
-    overflow: 'hidden',
-  },
-  pillOff: {
-    backgroundColor: 'transparent',
-  },
-  pillOn: {
-    backgroundColor: colors.coral,
-  },
-  iconWrap: {
-    width: 44,
-    height: 27,
-    borderRadius: 12,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconWrapFocused: { backgroundColor: 'transparent' },
-  iconWrapLarge: {
-    height: ICON_SIZE_COMPACT + 4,
-  },
-  label: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    textAlign: 'center',
-    maxWidth: '100%',
-    paddingHorizontal: 1,
-  },
-  labelOff: {
-    fontWeight: '700',
-    color: palette.muted,
-  },
-  labelOn: {
-    fontWeight: '700',
-    color: colors.onPine,
-  },
+  wrap: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: '#E3E8EA', paddingTop: 8, paddingHorizontal: 8 },
+  item: { flex: 1, minWidth: 0, minHeight: touchMin, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  label: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', textAlign: 'center', maxWidth: '100%' },
 });

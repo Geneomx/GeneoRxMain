@@ -1,5 +1,4 @@
-import { useSetup } from '@/store/SetupContext';
-import type { SetupStep } from '@/wizard/setupFlow';
+import { useFlowNav } from '@/navigation/useFlowNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/AppText';
@@ -18,9 +17,9 @@ import { latestUpdate } from '@/wizard/latestUpdate';
 import { colors } from '@/theme';
 
 export const ResultsStep: React.FC = () => {
-  const setup = useSetup();
-  const { state, focusTarget, setFocusTarget, setStep } = useWizard();
-  const go = (step: SetupStep) => { if (setup.active) void setup.begin(step); else setStep(step); };
+  const nav = useFlowNav();
+  const { state, focusTarget, setFocusTarget } = useWizard();
+  const go = nav.step;
   const { catalog } = useMedCatalog();
   const { t } = useTranslation();
   const [sheet, setSheet] = useState<'ai' | 'notes' | 'sources' | 'safety' | null>(null);
@@ -94,7 +93,7 @@ export const ResultsStep: React.FC = () => {
       <ListRow icon="file" title={t('review.evidence_title')} onPress={() => setSheet('sources')} />
       <ListRow icon="heart" title={t('parity.side_notes')} onPress={() => setSheet('notes')} last />
     </View>
-    {!setup.active ? <Button title={t('parity.preview_summary')} onPress={() => go(8)} /> : null}
+    <Button title={t('parity.preview_summary')} onPress={() => go(8)} />
     <Button title={t('review.ai_explanation')} variant="ghost" onPress={() => setSheet('ai')} />
     <FinePrint>{t('review.no_cause')}</FinePrint>
     <EditorSheet visible={sheet === 'ai'} title={t('review.ai_explanation')} onClose={() => setSheet(null)}><TrackingExplanation range="30" /></EditorSheet>
@@ -122,7 +121,7 @@ export const ResultsStep: React.FC = () => {
       {!interactions.length && !cautions.length ? <FinePrint>{t('review.no_rule_alerts')}</FinePrint> : null}
       <FinePrint>{t('results.evidence_coverage')} {coverage.evidenceCount}/{coverage.selectedCount}</FinePrint>
       <FinePrint>{t('review.coverage_note')}</FinePrint>
-      <Button title={t('parity.medication_list')} variant="secondary" onPress={() => { setSheet(null); setStep(1); }} />
+      <Button title={t('parity.medication_list')} variant="secondary" onPress={() => { setSheet(null); go(1); }} />
     </EditorSheet>
   </View>;
 };

@@ -24,19 +24,16 @@ import { useAuth } from '@/auth/AuthContext';
 import { downloadSummaryReport } from '@/wizard/reports';
 import { FinePrint } from '@/screens/wizard/ui';
 import { colors } from '@/theme';
-import { useSetup } from '@/store/SetupContext';
-import { adjacentSetupStep, type SetupStep } from '@/wizard/setupFlow';
+import { useFlowNav } from '@/navigation/useFlowNav';
 
 export const SummaryStep: React.FC = () => {
-  const { state, setStep, savePayload } = useWizard();
-  const setup = useSetup();
-  const go = (step: SetupStep) => { if (setup.active) void setup.begin(step); else setStep(step); };
+  const { state, savePayload } = useWizard();
+  const go = useFlowNav().step;
   const { catalog } = useMedCatalog();
   const { t, language } = useTranslation();
   const { fontScale } = useWindowDimensions();
   const toast = useToast();
   const { isGuest, signOut, user } = useAuth();
-  const prevStep = adjacentSetupStep(8, isGuest, -1);
   /* The website's snapshot has no range picker; it always covers every check-in. */
   const range: ReviewRange = 'all';
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -124,7 +121,6 @@ export const SummaryStep: React.FC = () => {
     </View>
     {/* Same exit row as the website's summaryExitButtons(): Back to the previous step, and Logout for a signed-in (non-guest) account. */}
     <View style={styles.exitRow}>
-      {prevStep !== null ? <Button title={t('nav.back')} variant="ghost" style={{ flex: 1 }} onPress={() => go(prevStep)} /> : null}
       {!isGuest ? <Button title={t('portal.logout')} style={{ flex: 1 }} onPress={() => { void signOut(); }} /> : null}
     </View>
     <EditorSheet visible={aiOpen} title={t('review.ai_explanation')} onClose={() => setAiOpen(false)}><TrackingExplanation range={range} /></EditorSheet>
@@ -157,7 +153,7 @@ const styles = StyleSheet.create({
   dashLabel: { color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   dashValue: { color: colors.text, fontSize: 17, lineHeight: 24 },
   exitRow: { flexDirection: 'row', gap: 12 },
-  story: { backgroundColor: '#EAF3FF' },
+  story: { backgroundColor: '#E6F4F2' },
   storySub: { color: colors.text, fontSize: 15, lineHeight: 22 },
   storyText: { color: colors.text, fontSize: 16, lineHeight: 24 },
 });

@@ -3,6 +3,7 @@ jest.mock('expo-print', () => ({ printToFileAsync: jest.fn() }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn() }));
 jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///experience-cache/', EncodingType: { Base64: 'base64', UTF8: 'utf8' }, writeAsStringAsync: jest.fn() }));
 jest.mock('@/api/analytics', () => ({ track: jest.fn() }));
+jest.mock('@/api/aiSummary', () => ({ fetchAiSummary: jest.fn() }));
 
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -12,6 +13,7 @@ import { trackingSummaryForRange } from '../trackingReport';
 import { MED_DB } from '@/content/wizardData';
 import { defaultWizardState } from '../types';
 import { translate } from '@/content/i18n';
+import { fetchAiSummary } from '@/api/aiSummary';
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -36,4 +38,40 @@ test('a period PDF contains the same dated record as the preview and omits outsi
   const html = (Print.printToFileAsync as jest.Mock).mock.calls[0][0].html;
   expect(html).toContain('Included note'); expect(html).not.toContain('Outside');
   expect(html).toContain(summary.period.label); expect(html).not.toMatch(/success probability/i);
+});
+
+describe('AI visit summary in the doctor report', () => {
+  const t = (key: string) => translate(key, 'en');
+  const withCheckin = () => {
+    const state = defaultWizardState();
+    state.checkins = [{ dateISO: '2026-10-27', adherencePct: null, notes: 'Sample', supplementsTaken: [], symptoms: { items: [] }, wellbeing: { energy: 5, mood: 5, sleep: 5, focus: 5 }, sideEffects: [] }];
+    return state;
+  };
+  const html = () => (Print.printToFileAsync as jest.Mock).mock.calls[0][0].html as string;
+  beforeEach(() => (Print.printToFileAsync as jest.Mock).mockResolvedValue({ uri: 'file:///cache/r.pdf', base64: 'PDF' }));
+
+  test('is not requested without the Personal answers (AI) consent', async () => {
+    await downloadDoctorReport(withCheckin(), t, 0);
+    expect(fetchAiSummary).not.toHaveBeenCalled();
+    expect(html()).not.toContain(t('report.ai_summary_title'));
+  });
+
+  test('is added when the person agreed and the server returns an AI answer', async () => {
+    (fetchAiSummary as jest.Mock).mockResolvedValue({ source: 'ai', summary: 'Visit overview <b>text</b>' });
+    const state = withCheckin(); state.account.aiConsent = true;
+    await expect(downloadDoctorReport(state, t, 0)).resolves.toBe(true);
+    expect(html()).toContain(t('report.ai_summary_title'));
+    expect(html()).toContain('Visit overview &lt;b&gt;text&lt;/b&gt;');
+  });
+
+  test('a fallback answer or a failed request still makes the report, without the block', async () => {
+    const state = withCheckin(); state.account.aiConsent = true;
+    (fetchAiSummary as jest.Mock).mockResolvedValue({ source: 'fallback', summary: 'rule text' });
+    await expect(downloadDoctorReport(state, t, 0)).resolves.toBe(true);
+    expect(html()).not.toContain(t('report.ai_summary_title'));
+    (Print.printToFileAsync as jest.Mock).mockClear();
+    (fetchAiSummary as jest.Mock).mockRejectedValue(new Error('offline'));
+    await expect(downloadDoctorReport(state, t, 0)).resolves.toBe(true);
+    expect(html()).not.toContain(t('report.ai_summary_title'));
+  });
 });

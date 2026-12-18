@@ -1,9 +1,9 @@
 import { progressPalette as palette, coral, sage, sand } from './progress';
 
 // Clean Apple-style look across every screen:
-// white and light grey, near-black for structure, one blue for the action on a screen.
+// white and light grey, near-black for structure, one teal for the action on a screen.
 export const colors = {
-  primary: coral.action, primaryDark: '#0066CC', primaryLight: '#2997FF',
+  primary: coral.action, primaryDark: '#0A5F58', primaryLight: '#2BA79B',
   primary50: palette.soft, primary100: sage, buttonPrimary: coral.action, onPrimary: '#FFFFFF',
   background: palette.background, backgroundAlt: '#EBEBF0', surface: palette.surface, surfaceAlt: '#F5F5F7', card: palette.surface, hero: palette.soft,
   glass: palette.surface, glassBorder: palette.border,

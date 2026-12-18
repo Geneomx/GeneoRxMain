@@ -29,7 +29,8 @@ import { LIFESTYLE_KEYS, type MedicationDoseEntry, type LifestyleKey, type Ratin
 import { Accordion, Divider, FinePrint, OptionalScaleRow, Section, Tagline, TriStateRow } from '@/screens/wizard/ui';
 import { colors, radius, spacing } from '@/theme';
 import { useCheckinDrafts } from '@/store/CheckinDraftContext';
-import { useSetup } from '@/store/SetupContext';
+import { useFlowNav } from '@/navigation/useFlowNav';
+import { useLeaveFlow } from '@/screens/flow/FlowUI';
 import { buildCheckinRecord, checkinEditorKey, createCheckinForm, hasUnfinishedCheckin, readableCheckinDate, replaceEditedCheckin, type CheckinFormDraft } from '@/wizard/checkinEditor';
 
 const CHANGE_VALUES: { value: SymptomChange; score: number }[] = [
@@ -50,8 +51,9 @@ export const CheckinStep: React.FC = () => {
 };
 
 const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = ({ initial, draftKey }) => {
-  const setup = useSetup();
-  const { state, setStep, savePayload, openPlanHub } = useWizard();
+  const nav = useFlowNav();
+  const leave = useLeaveFlow();
+  const { state, savePayload } = useWizard();
   const editor = useCheckinDrafts();
   const [original] = useState(initial.original);
   const finished = useRef(false);
@@ -123,10 +125,11 @@ const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = (
   }, [serializedForm, draftKey, editor.put]);
   const cancelEdit = () => !saving && Alert.alert(t(original ? 'easy_use.discard_title' : 'easy_use.restart_title'), t(original ? 'easy_use.discard_body' : 'easy_use.restart_body'), [
     { text: t('easy_use.keep_editing'), style: 'cancel' },
-    { text: t(original ? 'easy_use.discard' : 'easy_use.start_over'), style: 'destructive', onPress: () => { finished.current = true; editor.finish(); if (original) openPlanHub(); } },
+    { text: t(original ? 'easy_use.discard' : 'easy_use.start_over'), style: 'destructive', onPress: () => { finished.current = true; editor.finish(); if (original) leave(); } },
   ]);
   const lastCheckin = checkinsInRange(state.checkins, 'all').at(-1);
-  const closeSaved = () => { setSavedOpen(false); editor.finish(); };
+  // The full form is only opened to change a saved check-in, so closing the confirmation goes back.
+  const closeSaved = () => { setSavedOpen(false); editor.finish(); leave(); };
 
   // Suggestions are only tracked after the user confirms them.
   const symptomsToRate = [...new Set([...(original ? original.symptoms.items.map(item => item.symptom) : state.symptoms.selected), ...stagedSymptoms])];
@@ -166,10 +169,6 @@ const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = (
 
   const save = async () => {
     if (saving) return;
-    if (finished.current && savedRecord && setup.active) {
-      if (await setup.advance(savedRecord)) editor.finish();
-      return;
-    }
     // A shape-valid but impossible date ("2026-13-45") used to reach
     // new Date(...).toISOString() and throw RangeError, losing the check-in;
     // an invalid one ("2026-02-30") silently rolled over to another day.
@@ -227,11 +226,6 @@ const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = (
     finished.current = true;
     editor.put(draftKey, null);
     setSavedRecord(checkin);
-    if (setup.active) {
-      toast.show(t('setup.saved'));
-      if (await setup.advance(checkin)) editor.finish();
-      return;
-    }
     setSavedOpen(true);
   };
 
@@ -261,16 +255,16 @@ const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = (
   };
 
   const detailCheckin = detailIndex != null ? state.checkins[state.checkins.length - 1 - detailIndex] : null;
-  const saveTitle = t(setup.active ? finished.current ? 'setup.continue_results' : 'setup.save_continue' : original ? 'easy_use.save_changes' : 'checkin.save');
+  const saveTitle = t(original ? 'easy_use.save_changes' : 'checkin.save');
   const pinned = usePinnedWizardAction({ title: saveTitle, onPress: save, loading: saving });
   useWizardHeaderAction({ title: t(original ? 'common.cancel' : 'easy_use.start_over'), onPress: cancelEdit });
 
   return (
     <View style={{ gap: spacing.md }} pointerEvents={saving ? 'none' : 'auto'} accessibilityState={{ busy: saving }}>
-      {lastCheckin && !original && !setup.active ? <View style={styles.lastCard}>
+      {lastCheckin && !original ? <View style={styles.lastCard}>
         <Text style={styles.symName}>{t('checkin.last_title')}</Text>
         <FinePrint>{readableCheckinDate(lastCheckin.dateISO, language)} · {t('common.adherence')} {adherenceLabel(medicationAdherence(lastCheckin), t('checkin.unsure'))}</FinePrint>
-        <View style={{ alignItems: 'flex-start' }}><Button compact variant="ghost" title={t('checkin.view_progress')} onPress={() => setStep(6)} /></View>
+        <View style={{ alignItems: 'flex-start' }}><Button compact variant="ghost" title={t('checkin.view_progress')} onPress={() => nav.step(6)} /></View>
       </View> : null}
       <View style={{ gap: 4 }}>
         {resumed.current ? <FinePrint>{t('easy_use.draft_restored')}</FinePrint> : null}
@@ -507,7 +501,7 @@ const CheckinForm: React.FC<{ initial: CheckinFormDraft; draftKey: string }> = (
           <Button title={t('common.close')} variant="ghost" compact onPress={closeSaved} />
         </View></View>
       </Modal>
-      <CheckinDetailModal visible={viewSaved} checkin={savedRecord} index={Math.max(0, state.checkins.findIndex(c => c.clientId === savedRecord?.clientId))} onClose={() => { setViewSaved(false); editor.finish(); }} />
+      <CheckinDetailModal visible={viewSaved} checkin={savedRecord} index={Math.max(0, state.checkins.findIndex(c => c.clientId === savedRecord?.clientId))} onClose={() => { setViewSaved(false); editor.finish(); leave(); }} />
       <CheckinDetailModal
         visible={detailIndex != null}
         checkin={detailCheckin}

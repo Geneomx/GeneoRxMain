@@ -1,4 +1,4 @@
-import { useSetup } from '@/store/SetupContext';
+import { useFlowNav } from '@/navigation/useFlowNav';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/AppText';
@@ -24,14 +24,14 @@ import { progressPalette as palette } from '@/theme/progress';
 import { colors } from '@/theme';
 import { readableCheckinDate } from '@/wizard/checkinEditor';
 
-const symptomColors = ['#1D1D1F', '#0071E3', '#5E8A6E', '#B8860B', '#7B5EA7', '#3F7F8C'];
-const wellbeingColors = { energy: '#B8860B', mood: '#0071E3', sleep: '#3F7F8C', focus: '#7B5EA7' } as const;
+const symptomColors = ['#1D1D1F', '#0E7C73', '#5E8A6E', '#B8860B', '#7B5EA7', '#3F7F8C'];
+const wellbeingColors = { energy: '#B8860B', mood: '#0E7C73', sleep: '#3F7F8C', focus: '#7B5EA7' } as const;
 const checkinSymptomSummary = (c: WizardCheckin, t: TranslateFn) => c.symptoms.items.slice(0, 2).map(i => `${i.symptom} · ${impactLabel(i.change, t)}`).join(', ');
 const checkinAdherence = (c: WizardCheckin, t: TranslateFn) => medicationAdherence(c) !== null ? t('parity.percent_taken', { value: medicationAdherence(c)! }) : t('parity.unknown_doses');
 
 export const ProgressStep: React.FC = () => {
-  const setup = useSetup();
-  const { state, setStep } = useWizard();
+  const nav = useFlowNav();
+  const { state } = useWizard();
   const { t, language } = useTranslation();
   const { fontScale } = useWindowDimensions();
   const [range, setRange] = useState<ReviewRange>('7');
@@ -60,7 +60,7 @@ export const ProgressStep: React.FC = () => {
   const openFromSheet = (record: WizardCheckin) => { setSheet(null); setTimeout(() => openRecord(record), 350); };
   const changeSheet = (next: 'history' | 'explain') => { setSheet(null); setTimeout(() => setSheet(next), 350); };
   const stacked = fontScale > 1.3;
-  const go = (step: 5) => { if (setup.active) void setup.begin(step); else setStep(step); };
+  const go = nav.step;
   const weekly = useMemo(() => computeWeeklyHealthScore(state), [state]);
   const trends = useMemo(() => buildTrendSeries(state.checkins), [state.checkins]);
   const latestAny = checkinsInRange(state.checkins, 'all').at(-1);
@@ -112,7 +112,7 @@ export const ProgressStep: React.FC = () => {
     </> : <View style={styles.card}>
       <Text style={styles.cardTitle}>{t('design.no_checkins_title')}</Text>
       <Text style={styles.body}>{t('parity.no_period_records')}</Text>
-      <Pressable accessibilityRole="button" onPress={() => setStep(5)} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><Text style={[styles.linkText, { color: palette.background }]}>{t('simple.check_in')}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => go(5)} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><Text style={[styles.linkText, { color: palette.background }]}>{t('simple.check_in')}</Text></Pressable>
     </View>}
     {trends.window && trends.points.length ? <View style={styles.card}>
       <View style={{ gap: 2 }}><Text accessibilityRole="header" style={styles.cardTitle}>{t('progress.trends_title')}</Text><Text style={styles.caption}>{t('progress.trends_sub')}</Text></View>
@@ -128,7 +128,7 @@ export const ProgressStep: React.FC = () => {
     </View> : null}
     {latestAny ? <Button title={t('progress.add_another')} variant="ghost" full onPress={() => go(5)} /> : null}
     <View style={styles.footer}>
-      {!setup.active ? <Pressable accessibilityRole="button" onPress={() => setStep(8)} style={({ pressed }) => [styles.summaryLink, pressed && styles.pressed]}><Text style={styles.linkText}>{t('progress_view.summary')}</Text><AppIcon name="file" size={17} color={palette.accent} /></Pressable> : null}
+      <Pressable accessibilityRole="button" onPress={() => go(8)} style={({ pressed }) => [styles.summaryLink, pressed && styles.pressed]}><Text style={styles.linkText}>{t('progress_view.summary')}</Text><AppIcon name="file" size={17} color={palette.accent} /></Pressable>
       {checkins.length ? <Pressable accessibilityRole="button" accessibilityLabel={t('progress_view.more')} onPress={() => setSheet('more')} style={({ pressed }) => [styles.more, pressed && styles.pressed]}><Text style={{ color: palette.accent, fontSize: 24 }}>···</Text></Pressable> : null}
     </View>
     <EditorSheet visible={sheet === 'more'} title={t('progress_view.more')} onClose={() => setSheet(null)}><ListRow icon="calendar" title={t('clean.checkin_history')} onPress={() => changeSheet('history')} /><ListRow icon="spark" title={t('easy.explain_progress')} onPress={() => changeSheet('explain')} last /></EditorSheet>

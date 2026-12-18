@@ -99,7 +99,13 @@ export const MyHealthScreen: React.FC<NativeStackScreenProps<MaternityRootParamL
 
       {tab === 'vitals' ? <>
         {(['bp', 'hr', 'weight', 'glucose'] as VitalType[]).map(vitalCard)}
-        <Text accessibilityRole="header" style={styles.section}>{t('mh.devices')}</Text>
+        <View style={styles.sectionRow}>
+          <Text accessibilityRole="header" style={[styles.section, { flex: 1 }]}>{t('mh.devices')}</Text>
+          {/* The mockup's Edit link. Device sync comes later, so it explains that for now. */}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('mh.devices_edit')}, ${t('mh.devices')}`} hitSlop={8} onPress={() => Alert.alert(t('mh.devices'), t('mh.device_soon'))} style={styles.sectionLink}>
+            <Text style={styles.sectionLinkText}>{t('mh.devices_edit')}</Text>
+          </Pressable>
+        </View>
         <MCard style={styles.device}>
           <MIconTile name="pulse" bg={m.segment} color={m.textMuted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -158,6 +164,9 @@ const styles = StyleSheet.create({
   small: { fontSize: 13, lineHeight: 18, color: m.textMuted },
   body: { fontSize: 15, lineHeight: 21, color: m.textSoft },
   section: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: m.text, marginTop: 4 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  sectionLinkText: { fontSize: 15, fontWeight: '700', color: m.primary },
   sectionSmall: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: m.text },
   history: { borderTopWidth: 1, borderTopColor: m.border, paddingTop: 10, gap: 6 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },

@@ -48,7 +48,7 @@ export const AppointmentsScreen: React.FC = () => {
 
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
     <ScrollView contentContainerStyle={styles.content}>
-      <MHeader title={t('appt.title')} onBack={() => navigation.goBack()} backLabel={t('common.back')}
+      <MHeader title={t('appt.title')} onBack={() => navigation.goBack()} backLabel={t('nav.back')}
         right={<Pressable accessibilityRole="button" accessibilityLabel={t('appt.add')} hitSlop={8} onPress={() => setEditing('new')}><MaternalIcon name="plus" size={24} color={m.primary} /></Pressable>} />
       <MSegment label={t('appt.title')} value={tab} onChange={setTab} options={[{ value: 'upcoming', label: t('appt.tab.upcoming') }, { value: 'past', label: t('appt.tab.past') }]} />
       {list.length ? list.map(a => {
@@ -68,9 +68,10 @@ export const AppointmentsScreen: React.FC = () => {
             </View>
             <MaternalIcon name="chevron" size={18} color={m.textMuted} />
           </Pressable>
+          {/* On the screen itself, as in the mockup, not only after opening the visit. */}
+          {tab === 'upcoming' ? <MButton title={t('appt.calendar')} onPress={() => { void addToCalendar(a).then(ok => { if (!ok) toast.show(t('appt.calendar_failed'), 'error'); }); }} /> : null}
           {expanded ? <View style={{ gap: 10 }}>
             {a.notes ? <Text style={styles.body}>{a.notes}</Text> : null}
-            {tab === 'upcoming' ? <MButton title={t('appt.calendar')} onPress={() => { void addToCalendar(a).then(ok => { if (!ok) toast.show(t('appt.calendar_failed'), 'error'); }); }} /> : null}
             <View style={styles.actions}>
               <MButton variant="outline" title={t('appt.edit_short')} onPress={() => setEditing(a)} style={{ flex: 1 }} />
               <MButton variant="outline" title={t('appt.delete')} onPress={() => remove(a)} style={{ flex: 1 }} />

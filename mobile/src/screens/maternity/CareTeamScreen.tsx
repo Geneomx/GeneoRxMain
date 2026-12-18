@@ -134,6 +134,11 @@ const PharmacySection: React.FC = () => {
     if (!phone) return;
     Linking.openURL(`tel:${phone}`).catch(() => toast.show(t('ph.cannot_call'), 'error'));
   };
+  // A pharmacy is a phone contact, so "Message" opens the phone's own text-message app.
+  const message = () => {
+    if (!phone) return;
+    Linking.openURL(`sms:${phone}`).catch(() => toast.show(t('ph.cannot_message'), 'error'));
+  };
   return <>
     <Text accessibilityRole="header" style={styles.section}>{t('team.role.pharmacy')}</Text>
     {pharmacy ? <MCard style={{ gap: 12 }}>
@@ -144,11 +149,15 @@ const PharmacySection: React.FC = () => {
           {pharmacy.phone ? <Text style={styles.body}>{pharmacy.phone}</Text> : null}
           {pharmacy.address ? <Text style={styles.small}>{pharmacy.address}</Text> : null}
         </View>
-        {phone ? <Pressable accessibilityRole="button" accessibilityLabel={t('ph.call_who', { name: pharmacy.name })} onPress={call} style={styles.msgBtn}>
-          <MaternalIcon name="phone" size={18} color={m.primary} strokeWidth={2} />
-          <Text style={styles.msgText}>{t('ph.call')}</Text>
+        {phone ? <Pressable accessibilityRole="button" accessibilityLabel={t('ph.message_who', { name: pharmacy.name })} onPress={message} style={styles.msgBtn}>
+          <MaternalIcon name="message" size={18} color={m.primary} strokeWidth={2} />
+          <Text style={styles.msgText}>{t('team.message')}</Text>
         </Pressable> : null}
       </View>
+      {phone ? <Pressable accessibilityRole="button" accessibilityLabel={t('ph.call_who', { name: pharmacy.name })} onPress={call} style={[styles.msgBtn, { alignSelf: 'flex-start' }]}>
+        <MaternalIcon name="phone" size={18} color={m.primary} strokeWidth={2} />
+        <Text style={styles.msgText}>{t('ph.call')}</Text>
+      </Pressable> : null}
       <Pressable accessibilityRole="button" onPress={() => setEditing(true)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
         <Text style={styles.editText}>{t('ph.edit')}</Text>
       </Pressable>

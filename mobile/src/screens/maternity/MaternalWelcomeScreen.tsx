@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppText as Text } from '@/components/AppText';
@@ -18,6 +18,15 @@ export const MaternalWelcomeScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
   const { setMode, pendingDoctorCode, setPendingDoctorCode } = useAppMode();
   const [scanning, setScanning] = useState(false);
+  // The phone's Back returns to the "How would you like us to support you" page.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false;
+      setMode(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [navigation, setMode]);
   const values: { icon: MaternalIconName; key: string }[] = [
     { icon: 'pulse', key: 'maternal.value_monitor' },
     { icon: 'team', key: 'maternal.value_connect' },
