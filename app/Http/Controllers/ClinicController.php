@@ -3,13 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\AppointmentRequest;
+use App\Models\CareLink;
 use App\Models\ConsultMessage;
 use App\Models\Doctor;
+use App\Models\DoctorInvite;
 use App\Models\DoctorMessage;
 use App\Models\DoctorShare;
+use App\Models\User;
+use App\Support\CareLinks;
 use App\Support\ConsultAlerts;
 use App\Support\ConsultChat;
 use App\Support\DoctorSchedule;
+use App\Support\MaternalCare;
 use App\Support\PatientSummary;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -148,6 +153,97 @@ class ClinicController extends Controller
         $message->update(['status' => 'closed']);
 
         return redirect()->route('clinic.messages')->with('clinic_success', 'closed');
+    }
+
+    // ── Invites and linked patients (GeneoRx Maternal) ─────────────────────
+
+    /** Codes to hand out, and the patients who have linked with one. */
+    public function patients(Request $request): View
+    {
+        $doctor = $this->doctor($request);
+
+        return view('clinic.patients', [
+            'doctor' => $doctor,
+            'invites' => DoctorInvite::where('doctor_id', $doctor->id)->latest('id')->limit(30)->get(),
+            'links' => CareLink::active()->with('user.profile')->where('doctor_id', $doctor->id)->latest('linked_at')->get(),
+            'waiting' => $this->waitingAppointments($doctor),
+            'unread' => $this->unreadCount($doctor),
+        ]);
+    }
+
+    /** One linked patient's maternity record, while they share it with this doctor. */
+    public function patient(Request $request, User $user): View
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id), 403);
+        abort_unless(DoctorShare::allows($user->id, $doctor->id), 403, 'This patient has not shared their health data with you.');
+
+        return view('clinic.patient', [
+            'doctor' => $doctor,
+            'patient' => $user,
+            'm' => MaternalCare::snapshot($user),
+            'waiting' => $this->waitingAppointments($doctor),
+            'unread' => $this->unreadCount($doctor),
+        ]);
+    }
+
+    public function reviewAlert(Request $request, User $user, string $alert): RedirectResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id) && DoctorShare::allows($user->id, $doctor->id), 403);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+        abort_unless(MaternalCare::reviewAlert($user, $doctor, $alert, $data['note'] ?? null), 404);
+
+        return redirect()->route('clinic.patients.show', $user)->with('clinic_success', 'alert_reviewed');
+    }
+
+    public function createInvite(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'expires_in_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+
+        DoctorInvite::create([
+            'doctor_id' => $this->doctor($request)->id,
+            'code' => DoctorInvite::newCode(),
+            'expires_at' => ! empty($data['expires_in_days']) ? now()->addDays((int) $data['expires_in_days']) : null,
+            'max_uses' => $data['max_uses'] ?? null,
+        ]);
+
+        return redirect()->route('clinic.patients')->with('clinic_success', 'invite_created');
+    }
+
+    public function revokeInvite(Request $request, DoctorInvite $invite): RedirectResponse
+    {
+        abort_unless($invite->doctor_id === $this->doctor($request)->id, 403);
+
+        if ($invite->revoked_at === null) {
+            $invite->update(['revoked_at' => now()]);
+        }
+
+        return redirect()->route('clinic.patients')->with('clinic_success', 'invite_revoked');
+    }
+
+    /** The doctor writes first, to a patient who linked to them. */
+    public function startThread(Request $request, User $user): RedirectResponse
+    {
+        $doctor = $this->doctor($request);
+        // Linked, specifically: having once been written to is not an
+        // invitation to message a patient first.
+        abort_unless($this->isMyPatient($doctor, $user) && CareLink::activeBetween($user->id, $doctor->id), 403);
+
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+
+        $thread = CareLinks::doctorStartsThread($doctor, $request->user(), $user, $data['body']);
+
+        return redirect()->route('clinic.thread', $thread)->with('clinic_success', 'started');
+    }
+
+    /** Written to, booked with, or linked to this doctor — same rule as the app. */
+    private function isMyPatient(Doctor $doctor, User $user): bool
+    {
+        return CareLinks::isMyPatient($doctor, $user);
     }
 
     private function waitingAppointments(Doctor $doctor): int

@@ -10,6 +10,9 @@ export interface AuthUser {
 export interface LoginResponse {
   token: string;
   user: AuthUser;
+  /** Register only, and only when a doctor_code was sent: the new link, or why the code did not work. */
+  care_link?: { doctor?: { name?: string } | null } | null;
+  doctor_code_warning?: { code: string; message: string } | null;
 }
 
 export interface RegisterPayload {
@@ -19,6 +22,10 @@ export interface RegisterPayload {
   password_confirmation: string;
   /** Optional — used only for reminders/support (backend accepts nullable phone). */
   phone?: string;
+  /** GeneoRx Maternal: an optional doctor invite code; a bad code only comes back as doctor_code_warning. */
+  doctor_code?: string;
+  /** Turn on health-summary sharing with that doctor; sent only after the person ticks the box. */
+  share_with_doctor?: boolean;
 }
 
 export interface LoginPayload {

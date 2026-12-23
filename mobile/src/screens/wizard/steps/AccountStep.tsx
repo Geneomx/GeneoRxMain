@@ -9,13 +9,13 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { Accordion, FinePrint, NoteBox, Section } from '@/screens/wizard/ui';
 import { colors, spacing, touchMin } from '@/theme';
 import { safetyFlags } from '@/wizard/engine';
-import { useSetup } from '@/store/SetupContext';
+import { useFlow } from '@/store/FlowContext';
 import { usePinnedWizardAction } from '@/components/WizardDock';
 
 export const AccountStep: React.FC = () => {
-  const { state, update, retrySave, setStep } = useWizard();
+  const { state, update, retrySave } = useWizard();
   const { t } = useTranslation();
-  const setup = useSetup();
+  const flow = useFlow();
   const revealFocus = useContext(FormFocusContext);
   const ageRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -29,17 +29,16 @@ export const AccountStep: React.FC = () => {
     // Like the website, never save stray spaces around the email.
     if (state.account.email !== state.account.email.trim()) update(draft => { draft.account.email = draft.account.email.trim(); });
     setSaving(true);
-    try { await retrySave(); if (setup.active) await setup.advance(); else setStep(1); }
+    try { await retrySave(); flow.next(); }
     catch { Alert.alert(t('mobile.profile.save_error_title'), t('mobile.profile.save_error_body')); }
     finally { setSaving(false); }
   };
-  usePinnedWizardAction({ title: t('setup.next', { screen: t('design.step.1.title') }), loading: saving, onPress: () => { void continueToMedications(); } });
+  usePinnedWizardAction({ title: t('flow.continue'), loading: saving, onPress: () => { void continueToMedications(); } });
 
   return (
     <View style={styles.content}>
       <View style={styles.intro}>
-        {!setup.active ? <Text accessibilityRole="header" style={styles.title}>{t('clean.account_start_title')}</Text> : null}
-        <Text style={styles.subtitle}>{t(setup.active ? 'setup.optional_details' : 'clean.account_start_sub')}</Text>
+        <Text style={styles.subtitle}>{t('setup.optional_details')}</Text>
       </View>
 
       <Section style={styles.formGroup}>
@@ -117,7 +116,6 @@ export const AccountStep: React.FC = () => {
         <CheckRow label={t('account.ai_consent')} checked={state.account.aiConsent} onChange={value => update(draft => { draft.account.aiConsent = value; })} />
         <FinePrint>{t('account.ai_consent_help')}</FinePrint>
       </Section>
-      {!setup.active ? <Button title={t('clean.continue_to_meds')} loading={saving} onPress={() => { void continueToMedications(); }} /> : null}
     </View>
   );
 };

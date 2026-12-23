@@ -14,7 +14,8 @@ interface AuthContextValue {
   isGuest: boolean;
   emailVerified: boolean;
   signIn: (payload: LoginPayload) => Promise<void>;
-  signUp: (payload: RegisterPayload) => Promise<void>;
+  /** Resolves with the doctor-code outcome when one was sent (GeneoRx Maternal); otherwise both are null. */
+  signUp: (payload: RegisterPayload) => Promise<{ linkedDoctor: string | null; doctorCodeWarning: string | null }>;
   /** Called with the already-verified SocialLoginResponse from the backend. */
   socialSignIn: (res: SocialLoginResponse) => Promise<void>;
   signOut: () => Promise<void>;
@@ -110,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsGuest(false);
     // Same as the website: after registering, confirm the email with a 6-digit code.
     setEmailVerified(false);
+    return { linkedDoctor: res.care_link?.doctor?.name ?? null, doctorCodeWarning: res.doctor_code_warning?.message ?? null };
   }, []);
 
   /** Used by useSocialAuth after Google/Apple backend verification succeeds. */

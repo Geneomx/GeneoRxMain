@@ -31,6 +31,7 @@ import { reconcileCheckinIds } from '@/wizard/sync';
 import { refreshTrackingRecord } from '@/wizard/refreshTrackingRecord';
 import { CheckinDraftProvider } from './CheckinDraftContext';
 import { SetupProvider } from './SetupContext';
+import { FlowProvider } from './FlowContext';
 const TOTAL_STEPS = 10;
 const BACKEND_SAVE_MS = 450;
 
@@ -312,7 +313,7 @@ const WizardSession: React.FC<{ storageKey: string; children: React.ReactNode }>
   const value = useMemo<WizardContextValue>(() => ({
     state, hydrated, syncing, saveStatus, retrySave, serverProfile, update, setStep, planHubOpen, openPlanHub, next, prev, reset, refresh, savePayload, focusTarget, setFocusTarget,
   }), [state, hydrated, syncing, saveStatus, retrySave, serverProfile, update, setStep, planHubOpen, openPlanHub, next, prev, reset, refresh, savePayload, focusTarget]);
-  return <WizardContext.Provider value={value}><SetupProvider storageKey={storageKey} state={state} hydrated={hydrated} isGuest={isGuest} setStep={setStep} planHubOpen={planHubOpen} resetKey={setupReset}>{children}</SetupProvider></WizardContext.Provider>;
+  return <WizardContext.Provider value={value}><SetupProvider storageKey={storageKey} state={state} hydrated={hydrated} isGuest={isGuest} setStep={setStep} planHubOpen={planHubOpen} resetKey={setupReset}><FlowProvider storageKey={storageKey} state={state} hydrated={hydrated} isGuest={isGuest} resetKey={setupReset}>{children}</FlowProvider></SetupProvider></WizardContext.Provider>;
 };
 
 export function useWizard(): WizardContextValue {

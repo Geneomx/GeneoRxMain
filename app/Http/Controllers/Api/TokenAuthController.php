@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserProfile;
 use App\Notifications\ResetPasswordNotification;
 use App\Services\EmailOtpService;
+use App\Support\CareLinks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,11 @@ class TokenAuthController extends Controller
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:40',
             'password' => 'required|min:6|confirmed',
+            // GeneoRx Maternal: an optional code from a clinician. Never a
+            // reason to refuse an account — a bad code becomes a warning and
+            // the patient can link later from the app.
+            'doctor_code' => 'nullable|string|max:32',
+            'share_with_doctor' => 'sometimes|boolean',
         ]);
 
         $user = User::create([
@@ -40,10 +46,21 @@ class TokenAuthController extends Controller
 
         $otps->send($user, true);
 
+        $careLink = null;
+        $warning = null;
+        if (filled($validated['doctor_code'] ?? null)) {
+            [$link, $error] = CareLinks::claim($user, $validated['doctor_code'], (bool) ($validated['share_with_doctor'] ?? false));
+            $careLink = $link?->toPatientArray();
+            $warning = $error ? ['code' => $error, 'message' => CareLinks::message($error)] : null;
+        }
+
         $token = $user->createToken('mobile')->plainTextToken;
 
         return response()->json([
             'token' => $token,
+            // Both null unless a doctor_code was sent.
+            'care_link' => $careLink,
+            'doctor_code_warning' => $warning,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,

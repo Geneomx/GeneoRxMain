@@ -1,4 +1,4 @@
-// "Report for your doctor" on the Home dashboard.
+// "Report for your doctor" under the scores on the Summary step, as on the website.
 //
 // Reuses downloadDoctorReport() from wizard/reports.ts, which already builds
 // the report and is shared with ProgressStep and the report picker — this is a

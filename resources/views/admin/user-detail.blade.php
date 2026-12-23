@@ -223,6 +223,112 @@
   @endif
 </div>
 
+<!-- GENEORX MATERNAL -->
+@php
+  $roleLabels = ['ob' => 'OB / GYN', 'mfm' => 'Maternal Fetal Medicine', 'nurse' => 'Nurse', 'other' => 'Care team'];
+@endphp
+<div class="admin-card">
+  <div class="admin-card-hd">
+    <div>
+      <h2>GeneoRx Maternal</h2>
+      <p>Mode, stage and care team. Readings and check-in answers are shared with the patient's own clinician and are not shown here.</p>
+    </div>
+  </div>
+  <div class="admin-card-bd">
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">App mode</div>
+        <div class="info-value">
+          @if ($maternal['mode'] === 'maternity')
+            <span class="badge badge-success">Maternity</span>
+          @elseif ($maternal['mode'] === 'medication')
+            <span class="badge">Medication tracking</span>
+          @else
+            <span style="color:var(--text-muted);">Not chosen yet</span>
+          @endif
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Stage</div>
+        <div class="info-value">
+          {{ $maternal['stage'] ?? ($maternal['hasData'] ? 'No due date set' : '—') }}
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Open alerts</div>
+        <div class="info-value">
+          @if ($maternal['alerts']['open'] > 0)
+            {{ $maternal['alerts']['open'] }}
+            @if ($maternal['alerts']['urgent'] > 0)
+              <span class="badge" style="margin-left:6px;background:rgba(220,38,38,.12);color:var(--danger);">{{ $maternal['alerts']['urgent'] }} urgent</span>
+            @endif
+            <div style="font-size:12px;color:var(--text-muted);">Reviewed by the linked clinician</div>
+          @else
+            None
+          @endif
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;">Care team</div>
+    @if ($maternal['links']->isEmpty())
+      <p style="font-size:14px;color:var(--text-muted);">Not linked to any provider.</p>
+    @else
+      <div class="admin-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Role</th>
+              <th>Linked</th>
+              <th>Summary shared</th>
+              <th style="text-align:right;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($maternal['links'] as $link)
+              <tr>
+                <td>
+                  {{ $link->doctor?->name ?? 'Removed provider' }}
+                  @if ($link->doctor)
+                    <div style="font-size:12px;color:var(--text-muted);">{{ $link->doctor->typeLabel() }}{{ $link->doctor->specialty ? ' · '.$link->doctor->specialty : '' }}</div>
+                  @endif
+                </td>
+                <td>{{ $roleLabels[$link->role] ?? $link->role }}</td>
+                <td>{{ $link->linked_at?->format('M j, Y') ?? '—' }}</td>
+                <td>
+                  @if ($link->isActive() && $maternal['shared']->has($link->doctor_id))
+                    <span class="badge badge-success">Yes</span>
+                  @else
+                    <span class="badge">No</span>
+                  @endif
+                </td>
+                <td style="text-align:right;">
+                  @if ($link->isActive())
+                    @if (auth()->user()->canWriteAdmin())
+                      <form method="POST" action="{{ route('admin.care-links.end', $link) }}" style="display:inline;">
+                        @csrf
+                        <button type="submit" class="btn btn-ghost btn-sm"
+                                onclick="return confirm('End the link with {{ addslashes($link->doctor?->name ?? 'this provider') }}? Their summary sharing stops too.')">
+                          End link
+                        </button>
+                      </form>
+                    @else
+                      <span class="badge badge-success">Active</span>
+                    @endif
+                  @else
+                    <span style="color:var(--text-muted);font-size:13px;">Ended {{ $link->ended_at?->format('M j, Y') }}</span>
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+  </div>
+</div>
+
 <!-- RECENT CHECK-INS -->
 <div class="admin-card">
     <div class="admin-card-hd"><h3>Reminders &amp; access</h3></div>

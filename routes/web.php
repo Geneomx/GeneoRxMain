@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminCareLinkController;
 use App\Http\Controllers\AdminDoctorController;
 use App\Http\Controllers\AdminMedicationController;
 use App\Http\Controllers\Api\AiSummaryController;
@@ -65,6 +66,9 @@ Route::post('/api/symptom-suggestions', SymptomSuggestionController::class)
     ->middleware('throttle:20,1')->name('api.symptom-suggestions');
 
 // Legal pages
+// Care-team headshots (GeneoRx Maternal). Public, like a clinic website photo.
+Route::get('/media/doctors/{doctor}/photo', [AdminDoctorController::class, 'photo'])
+    ->middleware('throttle:120,1')->name('doctor.photo');
 Route::get('/legal/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('/legal/terms', [LegalController::class, 'terms'])->name('legal.terms');
 
@@ -108,6 +112,17 @@ Route::middleware(['auth', 'doctor'])->prefix('clinic')->name('clinic.')->group(
     Route::post('/messages/{message}/reply', [ClinicController::class, 'reply'])
         ->middleware('throttle:30,1')->name('thread.reply');
     Route::post('/messages/{message}/close', [ClinicController::class, 'closeThread'])->name('thread.close');
+
+    // Invite codes and linked patients (GeneoRx Maternal).
+    Route::get('/patients', [ClinicController::class, 'patients'])->name('patients');
+    Route::post('/invites', [ClinicController::class, 'createInvite'])
+        ->middleware('throttle:20,1')->name('invites.store');
+    Route::post('/invites/{invite}/revoke', [ClinicController::class, 'revokeInvite'])->name('invites.revoke');
+    Route::get('/patients/{user}', [ClinicController::class, 'patient'])->name('patients.show');
+    Route::post('/patients/{user}/alerts/{alert}/review', [ClinicController::class, 'reviewAlert'])
+        ->where('alert', '[A-Za-z0-9_-]{1,40}')->middleware('throttle:60,1')->name('patients.alerts.review');
+    Route::post('/patients/{user}/messages', [ClinicController::class, 'startThread'])
+        ->middleware('throttle:30,1')->name('patients.message');
 });
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -149,6 +164,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/doctors/{doctor}/toggle', [AdminDoctorController::class, 'toggleActive'])->name('doctors.toggle');
     Route::post('/doctors/{doctor}/login', [AdminDoctorController::class, 'createLogin'])->name('doctors.login');
     Route::delete('/doctors/{doctor}/login', [AdminDoctorController::class, 'revokeLogin'])->name('doctors.login.revoke');
+
+    // ── GeneoRx Maternal care links ───────────────────────────────────────────
+    Route::get('/care-links', [AdminCareLinkController::class, 'index'])->name('care-links');
+    Route::post('/care-links/{link}/end', [AdminCareLinkController::class, 'end'])->name('care-links.end');
+    Route::post('/care-links/invites/{invite}/revoke', [AdminCareLinkController::class, 'revokeInvite'])->name('care-links.invites.revoke');
 
     Route::get('/consults', [AdminDoctorController::class, 'inbox'])->name('consults');
     Route::post('/consults/messages/{message}/reply', [AdminDoctorController::class, 'reply'])->name('consults.reply');

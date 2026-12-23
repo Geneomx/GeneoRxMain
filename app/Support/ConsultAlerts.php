@@ -38,6 +38,19 @@ final class ConsultAlerts
         );
     }
 
+    /** A linked doctor started a conversation — tell the patient. */
+    public static function doctorStartedThread(DoctorMessage $thread, string $body): void
+    {
+        $who = $thread->doctor?->name ?? 'Your care team';
+
+        self::push()->toUser(
+            $thread->user,
+            'New message from '.$who,
+            Str::limit($body, self::PREVIEW),
+            ['type' => 'doctor_message', 'thread' => $thread->id],
+        );
+    }
+
     /** A patient wrote — tell the doctor, if they have a sign-in. */
     public static function messageToDoctor(DoctorMessage $thread, string $body, bool $isFollowUp): void
     {

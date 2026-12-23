@@ -12,12 +12,13 @@ import { OfflineBanner } from '@/components/OfflineBanner';
 import { AppTabBar } from '@/navigation/AppTabBar';
 import { ClinicAppointmentsScreen } from '@/screens/clinic/ClinicAppointmentsScreen';
 import { ClinicMessagesScreen } from '@/screens/clinic/ClinicMessagesScreen';
+import { ClinicPatientsScreen } from '@/screens/clinic/ClinicPatientsScreen';
 
 /**
  * What a clinician sees instead of the patient app.
  *
- * Two tabs, because a doctor has exactly two jobs here: answer the people who
- * booked a time, and answer the people who wrote. No Home, no wizard, no plan
+ * Appointments and Messages answer the people who booked or wrote; Patients
+ * holds the invite code and the linked GeneoRx Maternal patients. No Home, no wizard, no plan
  * — a doctor signing in used to land in the patient's own health journey,
  * which is not theirs and made no sense to them.
  *
@@ -26,6 +27,7 @@ import { ClinicMessagesScreen } from '@/screens/clinic/ClinicMessagesScreen';
 export type ClinicTabsParamList = {
   Appointments: undefined;
   Messages: undefined;
+  Patients: undefined;
 };
 
 const Tabs = createBottomTabNavigator<ClinicTabsParamList>();
@@ -48,6 +50,13 @@ const ChatIcon = ({ color }: { color: string }) => (
   </Svg>
 );
 
+const PeopleIcon = ({ color }: { color: string }) => (
+  <Svg width={ICON} height={ICON} viewBox="0 0 24 24" fill="none">
+    <Path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6"
+      stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
 const ClinicTabsNavigator: React.FC = () => (
   <Tabs.Navigator
     tabBar={(props) => <AppTabBar {...props} />}
@@ -62,6 +71,11 @@ const ClinicTabsNavigator: React.FC = () => (
       name="Messages"
       component={ClinicMessagesScreen}
       options={{ tabBarIcon: ({ color }) => <ChatIcon color={color} /> }}
+    />
+    <Tabs.Screen
+      name="Patients"
+      component={ClinicPatientsScreen}
+      options={{ tabBarIcon: ({ color }) => <PeopleIcon color={color} /> }}
     />
   </Tabs.Navigator>
 );

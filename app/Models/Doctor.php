@@ -30,7 +30,25 @@ class Doctor extends Model
         'available_from',
         'available_to',
         'slot_minutes',
+        'type',
+        'photo_path',
     ];
+
+    /** Who can be on a care team (GeneoRx Maternal). */
+    public const TYPES = ['doctor', 'nurse', 'coordinator', 'pharmacy'];
+
+    /** How each type reads in the admin panel. */
+    public const TYPE_LABELS = [
+        'doctor' => 'Doctor',
+        'nurse' => 'Nurse',
+        'coordinator' => 'Care coordinator',
+        'pharmacy' => 'Pharmacy',
+    ];
+
+    public function typeLabel(): string
+    {
+        return self::TYPE_LABELS[$this->type ?? 'doctor'] ?? 'Doctor';
+    }
 
     protected function casts(): array
     {
@@ -64,6 +82,41 @@ class Doctor extends Model
     public function appointmentRequests(): HasMany
     {
         return $this->hasMany(AppointmentRequest::class);
+    }
+
+    public function invites(): HasMany
+    {
+        return $this->hasMany(DoctorInvite::class);
+    }
+
+    public function careLinks(): HasMany
+    {
+        return $this->hasMany(CareLink::class);
+    }
+
+    public function photoUrl(): ?string
+    {
+        // Through a route, not Storage::url(): that needs a storage:link
+        // symlink the cPanel host does not have. The file name changes on
+        // every upload, so it doubles as the cache-buster.
+        return $this->photo_path
+            ? route('doctor.photo', ['doctor' => $this->id, 'v' => substr(md5($this->photo_path), 0, 8)])
+            : null;
+    }
+
+    /**
+     * A clinician as a linked patient sees them on the care-team screen. Like
+     * toPublicArray, no personal mobile or email.
+     */
+    public function toCareTeamArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'specialty' => $this->specialty,
+            'type' => $this->type ?? 'doctor',
+            'photo_url' => $this->photoUrl(),
+        ];
     }
 
     public function scopeActive(Builder $query): Builder

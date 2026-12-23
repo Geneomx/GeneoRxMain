@@ -5,8 +5,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import { track } from '@/api/analytics';
+import { fetchAiSummary } from '@/api/aiSummary';
 import type { MedEntry } from '@/content/wizardData';
-import { fmtDate, type TranslateFn } from '@/wizard/engine';
+import { computeInsightEngine, fmtDate, type TranslateFn } from '@/wizard/engine';
 import { buildClinicianSnapshotText } from '@/wizard/trackingReport';
 import { MED_DB } from '@/content/wizardData';
 import type { WizardState } from '@/wizard/types';
@@ -59,6 +60,28 @@ export async function shareClinicianSnapshot(
   }
 }
 
+/**
+ * The website's AI-written visit summary for the doctor report (overview, what it may mean, questions for the clinician).
+ * It is only requested when the person has agreed to "Personal answers (AI)", because it sends their medicines and
+ * symptoms to the AI provider. Returns "" without that consent, on any failure, or when the server has no AI answer,
+ * so the report is always made either way.
+ */
+export async function fetchAiVisitSummary(state: WizardState, t: TranslateFn, catalog: MedEntry[] = MED_DB, lang = 'en'): Promise<string> {
+  if (!state.account?.aiConsent) return '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const insight = computeInsightEngine(state, t, catalog);
+    const medications = state.meds.map(med => catalog.find(entry => entry.id === med.medId)?.name ?? med.medId);
+    const result = await fetchAiSummary({ medications, symptoms: [...(state.symptoms.selected || [])], summary: insight.summary, meaning: insight.meaning, doctorPrompt: insight.doctorPrompt, language: lang }, controller.signal);
+    return result.source === 'ai' && result.summary ? String(result.summary) : '';
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** One selected check-in, using the same record text in preview and exported PDF. */
 export function buildTrackingReportText(state: WizardState, t: TranslateFn, index: number, catalog: MedEntry[] = MED_DB): string {
   const checkin = state.checkins[index];
@@ -84,7 +107,7 @@ export async function downloadDoctorReport(
       : state.checkins.length - 1;
   const checkin = state.checkins[idx];
   const snapshot = buildTrackingReportText(state, t, idx, catalog);
-  const aiSummary = ''; // Record export stays local; personal cloud summaries require a separate action.
+  const aiSummary = await fetchAiVisitSummary(state, t, catalog, lang);
   // Filesystem-safe: this becomes a real file path, so never trust the
   // stored date's shape.
   const rawDate = checkin?.dateISO ? String(checkin.dateISO).slice(0, 10) : 'report';

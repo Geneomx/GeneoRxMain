@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   sub: { fontSize: 16, color: colors.textMuted, marginTop: 2 },
   scroll: { padding: spacing.lg, gap: spacing.sm, flexGrow: 1 },
 
-  recordCard: { gap: 4, padding: spacing.md, borderRadius: radius.card, backgroundColor: '#EAF3FF', borderWidth: 1, borderColor: '#D6E8FD' },
+  recordCard: { gap: 4, padding: spacing.md, borderRadius: radius.card, backgroundColor: '#E6F4F2', borderWidth: 1, borderColor: '#C9E7E2' },
   recordTitle: { fontSize: 19, lineHeight: 25, fontWeight: '700', color: colors.text },
   recordBody: { fontSize: 15, lineHeight: 22, color: colors.textSoft },
   recordNote: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: colors.textMuted, marginTop: 4 },

@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppointmentRequest;
+use App\Models\CareLink;
 use App\Models\ConsultMessage;
 use App\Models\Doctor;
+use App\Models\DoctorInvite;
 use App\Models\DoctorMessage;
 use App\Models\DoctorShare;
 use App\Models\User;
+use App\Support\CareLinks;
 use App\Support\ConsultAlerts;
 use App\Support\ConsultChat;
+use App\Support\MaternalCare;
 use App\Support\PatientSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -179,11 +183,131 @@ class ClinicApiController extends Controller
         return response()->json(['summary' => PatientSummary::for($user)]);
     }
 
-    /** Somebody who has written to, or booked with, this doctor. */
+    // ── Invites and linked patients (GeneoRx Maternal) ─────────────────────
+
+    /** GET /api/mobile/clinic/invites — this doctor's codes, newest first. */
+    public function invites(Request $request): JsonResponse
+    {
+        $invites = DoctorInvite::where('doctor_id', $this->doctor($request)->id)
+            ->latest('id')->limit(50)->get();
+
+        return response()->json([
+            'invites' => $invites->map(fn (DoctorInvite $i) => $i->toDoctorArray())->values(),
+        ]);
+    }
+
+    /** POST /api/mobile/clinic/invites {expires_in_days?, max_uses?} */
+    public function createInvite(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'expires_in_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+
+        $invite = DoctorInvite::create([
+            'doctor_id' => $this->doctor($request)->id,
+            'code' => DoctorInvite::newCode(),
+            'expires_at' => isset($data['expires_in_days']) ? now()->addDays((int) $data['expires_in_days']) : null,
+            'max_uses' => $data['max_uses'] ?? null,
+        ]);
+
+        return response()->json(['invite' => $invite->fresh()->toDoctorArray()], 201);
+    }
+
+    /** POST /api/mobile/clinic/invites/{invite}/revoke */
+    public function revokeInvite(Request $request, DoctorInvite $invite): JsonResponse
+    {
+        abort_unless($invite->doctor_id === $this->doctor($request)->id, 403);
+
+        if ($invite->revoked_at === null) {
+            $invite->update(['revoked_at' => now()]);
+        }
+
+        return response()->json(['invite' => $invite->fresh()->toDoctorArray()]);
+    }
+
+    /** GET /api/mobile/clinic/patients — linked patients, newest link first. */
+    public function patients(Request $request): JsonResponse
+    {
+        $links = CareLink::active()->with('user.profile')
+            ->where('doctor_id', $this->doctor($request)->id)
+            ->latest('linked_at')->get();
+
+        return response()->json([
+            'patients' => $links->map(fn (CareLink $l) => $l->toDoctorArray() + self::maternityBrief($l))->values(),
+        ]);
+    }
+
+    /** Stage and open alerts, only for a patient who shares with this doctor. */
+    private static function maternityBrief(CareLink $link): array
+    {
+        if (! $link->user || ! DoctorShare::allows($link->user_id, $link->doctor_id)) {
+            return ['maternity' => null];
+        }
+        $m = (array) (($link->user->profile?->portal_state ?? [])['maternity'] ?? []);
+
+        return ['maternity' => [
+            'status' => $m['pregnancy']['status'] ?? null,
+            'week' => MaternalCare::pregnancyWeek($m),
+            'stage' => MaternalCare::stageLabel($m),
+            'alerts' => MaternalCare::openAlertCounts($link->user),
+        ]];
+    }
+
+    /**
+     * GET /api/mobile/clinic/patients/{user}/maternity
+     *
+     * A linked patient's pregnancy, readings, check-ins and alerts, while
+     * they share with this doctor. Same shape the phone stores.
+     */
+    public function patientMaternity(Request $request, User $user): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id), 403, 'This patient is not linked to you.');
+
+        if (! DoctorShare::allows($user->id, $doctor->id)) {
+            return response()->json(['message' => 'This patient has not shared their health data with you.', 'code' => 'not_shared'], 403);
+        }
+
+        return response()->json(['patient' => ['id' => $user->id, 'name' => $user->name], 'maternity' => MaternalCare::snapshot($user)]);
+    }
+
+    /** POST /api/mobile/clinic/patients/{user}/alerts/{alert}/review {note?} */
+    public function reviewAlert(Request $request, User $user, string $alert): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id) && DoctorShare::allows($user->id, $doctor->id), 403);
+
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+
+        abort_unless(MaternalCare::reviewAlert($user, $doctor, $alert, $data['note'] ?? null), 404);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * POST /api/mobile/clinic/patients/{user}/messages {body}
+     *
+     * A doctor starts a conversation. Only with a patient who linked to them:
+     * having once received a question is not an invitation to message first.
+     */
+    public function startThread(Request $request, User $user): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+
+        abort_unless(CareLink::activeBetween($user->id, $doctor->id), 403, 'This patient is not linked to you.');
+
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+
+        $thread = CareLinks::doctorStartsThread($doctor, $request->user(), $user, $data['body']);
+
+        return response()->json(['ok' => true, 'thread' => $thread->fresh()->load('user', 'turns')->toDoctorArray()], 201);
+    }
+
+    /** Written to, booked with, or linked to this doctor. */
     private function isMyPatient(Doctor $doctor, User $user): bool
     {
-        return DoctorMessage::where('doctor_id', $doctor->id)->where('user_id', $user->id)->exists()
-            || AppointmentRequest::where('doctor_id', $doctor->id)->where('user_id', $user->id)->exists();
+        return CareLinks::isMyPatient($doctor, $user);
     }
 
     private function waitingCount(Doctor $doctor): int

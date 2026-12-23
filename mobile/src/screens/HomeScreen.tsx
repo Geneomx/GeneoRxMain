@@ -1,31 +1,26 @@
-import React from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppText as Text } from '@/components/AppText';
+// Home dashboard: a greeting, the weekly check-in card, then medicines, symptom trend and nutrient watchlist.
+
+import React, { useEffect, useRef } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import type { AppTabsParamList } from '@/navigation/AppTabs';
-import { AmbientBackground } from '@/components/AmbientBackground';
-import { MedicationFocusCard } from '@/components/MedicationFocusCard';
-import { RecentUpdateStrip } from '@/components/RecentUpdateStrip';
-import { AskBubble } from '@/components/AskBubble';
+import { AppText as Text } from '@/components/AppText';
+import { AppIcon } from '@/components/AppIcon';
 import { TopBar } from '@/components/TopBar';
 import { SaveState } from '@/components/SaveState';
-import { LatestUpdateCard } from '@/components/LatestUpdateCard';
-import { AppIcon, type AppIconName } from '@/components/AppIcon';
-import { ListRow, refined } from '@/components/RefinedUI';
+import { useAuth } from '@/auth/AuthContext';
 import { useWizard } from '@/store/WizardContext';
+import { findMedName, useMedCatalog } from '@/store/MedCatalogContext';
+import { useFlow } from '@/store/FlowContext';
+import { useFlowNav } from '@/navigation/useFlowNav';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
-import { computeDrugInteractions } from '@/wizard/engine';
-import { latestUpdate } from '@/wizard/latestUpdate';
-import { trackingJourney } from '@/wizard/trackingJourney';
-import { Section } from '@/screens/wizard/ui';
-import { dashboardPalette as palette } from '@/theme/dashboard';
-import { colors } from '@/theme';
 import { useLocalDay } from '@/hooks/useLocalDay';
-import { useSetup } from '@/store/SetupContext';
+import { computeDrugInteractions, computeNutrientScores } from '@/wizard/engine';
+import { overallSeverityTrend } from '@/wizard/flowInsights';
+import { trackingJourney } from '@/wizard/trackingJourney';
+import { colors } from '@/theme';
+import { FlowCard, FlowRow, flowColors, ui } from '@/screens/flow/FlowUI';
 
-type Props = BottomTabScreenProps<AppTabsParamList, 'Home'>;
 /** Consecutive weeks (ending this week or last) with at least one check-in. */
 export function weeklyCheckinStreak(dates: string[], now: Date = new Date()): number {
   if (!dates.length) return 0;
@@ -52,62 +47,72 @@ export function weeklyCheckinStreak(dates: string[], now: Date = new Date()): nu
   return streak;
 }
 
-export const HomeScreen: React.FC<Props> = ({ navigation }) => {
+export const HomeScreen: React.FC = () => {
   useLocalDay();
-  const { state, setStep, syncing, refresh, saveStatus, hydrated } = useWizard();
-  const { t, language } = useTranslation();
-  const setup = useSetup();
-  const { page, scrollBottom, contentWidth, horizontal } = useResponsiveLayout();
-  const go = (step: number) => { setStep(step); navigation.navigate('Guided'); };
-  const update = latestUpdate(state.checkins, t);
+  const { state, syncing, refresh, saveStatus, hydrated } = useWizard();
+  const { catalog } = useMedCatalog();
+  const { user, isGuest } = useAuth();
+  const flow = useFlow();
+  const nav = useFlowNav();
+  const { t } = useTranslation();
+  const { page, scrollBottom } = useResponsiveLayout();
+
+  // A new account goes straight into its first visit, once. Leaving it comes back here, where it can be resumed.
+  const offered = useRef(false);
+  useEffect(() => {
+    if (!flow.ready || offered.current || saveStatus === 'unavailable') return;
+    offered.current = true;
+    if (flow.firstPending) nav.first();
+  }, [flow.ready, flow.firstPending, saveStatus]);
+
+  // A guest has no name to greet.
+  const firstName = isGuest ? '' : (user?.name || '').trim().split(/\s+/)[0];
   const journey = trackingJourney(state);
+  const doneToday = journey.stage === 'today';
+  const medNames = state.meds.map(med => findMedName(catalog, med.medId).replace(/\s*\(custom\)$/i, ''));
+  const trend = overallSeverityTrend(state.checkins);
+  const trendText = !trend ? t('flow.home_trend_none')
+    : trend.percent === null || trend.percent === 0 ? t('flow.home_trend_same')
+    : t(trend.percent < 0 ? 'flow.home_trend_down' : 'flow.home_trend_up', { percent: Math.abs(trend.percent) });
+  // Names only: the app does not show a nutrient score.
+  const watch = computeNutrientScores(state, catalog).slice(0, 3).map(([name]) => name.replace(/^Vitamin\s+(?=B\d)/i, ''));
   const interaction = computeDrugInteractions(state, t)[0];
-  const { width, fontScale } = useWindowDimensions();
-  const stackedLinks = fontScale > 1.3 || width < 340;
-  const today = (() => { try { return new Date().toLocaleDateString(language, { weekday: 'long', month: 'short', day: 'numeric' }); } catch { return ''; } })();
-  const links: Array<{ icon: AppIconName; step: number }> = [
-    { icon: 'chart', step: 6 }, { icon: 'file', step: 8 },
-  ];
-  return <SafeAreaView style={styles.safe} edges={['top','left','right']}><AmbientBackground backgroundColor={palette.canvas} markOpacity={0} /><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 20, paddingBottom: scrollBottom }} refreshControl={<RefreshControl refreshing={syncing} onRefresh={refresh} />}><View style={[page, { gap: 24 }]}>
-    <View style={styles.topBar}><TopBar onReviewSymptoms={() => go(2)} /></View>
-    <View style={styles.pageHeading}><View style={styles.headingCopy}>{today ? <Text style={styles.date}>{today}</Text> : null}<Text accessibilityRole="header" style={styles.title}>{t('clean.today')}</Text></View></View>
-    <SaveState />
-    {saveStatus === 'unavailable' ? <Section><Text style={refined.headingText}>{t('tracking.load_title')}</Text><Text style={refined.body}>{t('tracking.load_body')}</Text></Section> : !hydrated ? <Section><Text style={refined.body}>{t('journey.loading')}</Text></Section> : <>
-      {journey.stage === 'new' ? <Text style={refined.body}>{t('journey.purpose')}</Text> : null}
-      {!journey.firstUpdate ? <RecentUpdateStrip onRecord={() => go(5)} /> : null}
-      <MedicationFocusCard onGo={go} onSetup={async () => { if (await setup.begin()) navigation.navigate('Guided'); }} />
-      {setup.error ? <Text accessibilityRole="alert" style={refined.body}>{t('setup.error')}</Text> : null}
-      {update.checkin ? <LatestUpdateCard update={update} loading={saveStatus === 'loading'} onCheckin={() => go(5)} /> : null}
-      {interaction ? <ListRow icon="plan" title={interaction.title} detail={interaction.action} onPress={() => go(4)} /> : null}
-      {journey.firstUpdate ? <Text style={refined.meta}>{t('journey.record_help')}</Text> : <View style={styles.navigationArea}>
-        <View style={styles.navigationGrid}>
-          {links.map(link => <Pressable key={link.step} accessibilityRole="button" accessibilityLabel={t('step.' + link.step)} onPress={() => go(link.step)} style={({ pressed }) => [styles.navigationItem, { width: stackedLinks ? '100%' : (contentWidth - horizontal * 2 - 8) / 2 }, stackedLinks && styles.navigationItemStacked, pressed && styles.pressed]}>
-            <AppIcon name={link.icon} size={20} color={palette.accent} /><Text style={[styles.navigationText, stackedLinks && styles.navigationTextStacked]}>{t('step.' + link.step)}</Text>
-          </Pressable>)}
+  const primary = flow.firstPending
+    ? { title: t('flow.home_setup_cta'), sub: t('flow.home_setup_sub'), onPress: nav.first }
+    : { title: t(doneToday ? 'flow.home_checkin_again' : 'flow.home_checkin'), sub: t('flow.home_checkin_sub'), onPress: nav.weekly };
+
+  return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 12, paddingBottom: scrollBottom }} refreshControl={<RefreshControl refreshing={syncing} onRefresh={refresh} tintColor={colors.primary} />}>
+      <View style={[page, { gap: 16 }]}>
+        <TopBar onReviewSymptoms={() => nav.edit('symptoms')} />
+        <View style={{ gap: 4 }}>
+          <Text accessibilityRole="header" style={styles.title}>{firstName ? t('flow.home_welcome', { name: firstName }) : t('flow.home_welcome_plain')}</Text>
+          <Text style={ui.sub}>{t(flow.firstPending ? 'flow.home_setup' : doneToday ? 'flow.home_done_today' : 'flow.home_ready')}</Text>
         </View>
-        <AskBubble onReviewSymptoms={() => go(2)} trigger={open => <Pressable accessibilityRole="button" accessibilityLabel={t('ai.general_title')} onPress={open} style={({ pressed }) => [styles.assistantLink, pressed && styles.pressed]}><AppIcon name="spark" size={20} color={palette.accent} /><Text style={styles.assistantText}>{t('ai.general_title')}</Text><AppIcon name="arrow" size={18} color={palette.accent} /></Pressable>} />
-      </View>}
-    </>}
-  </View></ScrollView></SafeAreaView>;
+        <SaveState />
+        {saveStatus === 'unavailable' ? <FlowCard><Text style={ui.rowTitle}>{t('tracking.load_title')}</Text><Text style={ui.rowDetail}>{t('tracking.load_body')}</Text></FlowCard>
+          : !hydrated || !flow.ready ? <FlowCard><Text style={ui.rowDetail}>{t('journey.loading')}</Text></FlowCard> : <>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${primary.title}. ${primary.sub}`} onPress={primary.onPress} style={({ pressed }) => [styles.hero, pressed && { opacity: 0.85 }]}>
+              <View style={styles.heroIcon}><AppIcon name="clock" size={24} color={colors.onPrimary} /></View>
+              <View style={{ flex: 1, gap: 2 }}><Text style={styles.heroTitle}>{primary.title}</Text><Text style={styles.heroSub}>{primary.sub}</Text></View>
+              <AppIcon name="chevron" size={20} color={colors.onPrimary} />
+            </Pressable>
+            <FlowRow icon="pill" tone="coral" title={t('flow.home_meds', { count: state.meds.length })} detail={medNames.length ? medNames.join(' • ') : t('flow.home_meds_none')} onPress={() => nav.edit('meds')} />
+            <FlowRow icon="bars" title={t('flow.home_trend')} detail={trend ? `${trendText} ${t('flow.home_trend_span', { count: trend.count })}` : trendText}
+              detailTint={trend && trend.percent ? (trend.percent < 0 ? flowColors.teal : flowColors.coral) : undefined} onPress={() => nav.step(6)} />
+            <FlowRow icon="leaf" tone="coral" title={t('flow.home_watchlist')} detail={watch.length ? watch.join(' • ') : t('flow.home_watchlist_none')} onPress={() => nav.edit('insights')} />
+            {interaction ? <FlowRow icon="info" tone="sand" title={interaction.title} detail={interaction.action} onPress={() => nav.edit('results')} /> : null}
+          </>}
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: palette.canvas },
-  topBar: { marginBottom: -8 },
-  askPill: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.primary50, borderWidth: 1.5, borderColor: colors.sage },
-  askPillText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.pine },
-  pageHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  headingCopy: { flex: 1, gap: 6 },
-  brand: { width: 60, height: 60, tintColor: palette.accent, opacity: .1 },
-  title: { fontSize: 36, lineHeight: 43, fontWeight: '700', color: colors.pine, letterSpacing: -1 },
-  date: { fontSize: 15, lineHeight: 23, color: palette.muted },
-  navigationArea: { gap: 8 },
-  navigationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  navigationItem: { minHeight: 44, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 22, backgroundColor: '#F2F2F7' },
-  navigationItemStacked: { flexDirection: 'row', justifyContent: 'flex-start', gap: 12, paddingHorizontal: 6 },
-  navigationText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', color: palette.ink, textAlign: 'center' },
-  navigationTextStacked: { fontSize: 16, lineHeight: 23, textAlign: 'left' },
-  assistantLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 22, paddingVertical: 6, paddingHorizontal: 18, backgroundColor: colors.primary50 },
-  assistantText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', color: palette.accent },
-  pressed: { backgroundColor: palette.pressed },
+  safe: { flex: 1, backgroundColor: colors.background },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6, color: flowColors.ink },
+  hero: { minHeight: 84, borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: flowColors.teal },
+  heroIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  heroTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.onPrimary },
+  heroSub: { fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.9)' },
 });

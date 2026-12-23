@@ -4,8 +4,8 @@
 @section('content')
 <div class="page-header">
   <div>
-    <h1>Doctors</h1>
-    <p>The clinician directory. Added here only &mdash; there is no self-registration.
+    <h1>Doctors &amp; care team</h1>
+    <p>The clinician directory: doctors, nurses, care coordinators and pharmacies. Added here only &mdash; there is no self-registration.
        Give a doctor a sign-in and they answer their own patients at
        <code style="font-family:ui-monospace,monospace;">/clinic</code>.</p>
   </div>
@@ -28,13 +28,26 @@
 <div class="admin-card" style="margin-bottom:20px;">
   <div class="admin-card-hd">
     <div>
-      <h2>Add a doctor</h2>
-      <p>Mobile and email are for you to reach them. Neither is ever sent to the app.</p>
+      <h2>Add a provider</h2>
+      <p>Mobile and email are for you to reach them. Neither is ever sent to the app. The type and photo show on a Maternal patient's care team.</p>
     </div>
   </div>
-  <form method="POST" action="{{ route('admin.doctors.store') }}" style="padding:18px 22px;">
+  @if ($errors->any())
+    <div style="margin:14px 22px 0;padding:10px 14px;border-radius:8px;background:rgba(220,38,38,.08);color:var(--danger);font-size:13px;">
+      {{ $errors->first() }}
+    </div>
+  @endif
+  <form method="POST" action="{{ route('admin.doctors.store') }}" enctype="multipart/form-data" style="padding:18px 22px;">
     @csrf
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Type *</label>
+        <select name="type" style="width:100%;">
+          @foreach (\App\Models\Doctor::TYPE_LABELS as $value => $label)
+            <option value="{{ $value }}" @selected(old('type', 'doctor') === $value)>{{ $label }}</option>
+          @endforeach
+        </select>
+      </div>
       <div>
         <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Name *</label>
         <input type="text" name="name" required maxlength="160" value="{{ old('name') }}" style="width:100%;">
@@ -59,6 +72,12 @@
       </label>
       <textarea name="bio" rows="2" maxlength="2000" style="width:100%;">{{ old('bio') }}</textarea>
     </div>
+    <div style="margin-top:14px;">
+      <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:5px;">
+        Photo <span style="font-weight:400;">&mdash; optional; JPG, PNG or WebP up to 2 MB. Patients see it.</span>
+      </label>
+      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+    </div>
     @include('admin.partials.doctor-availability', [
       'days' => array_map('intval', (array) old('available_days', \App\Support\DoctorSchedule::DEFAULT_DAYS)),
       'from' => old('available_from', \App\Support\DoctorSchedule::DEFAULT_FROM),
@@ -82,8 +101,17 @@
         <option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
       </select>
     </div>
+    <div>
+      <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Type</label>
+      <select name="type" style="min-width:170px;">
+        <option value="">All types</option>
+        @foreach (\App\Models\Doctor::TYPE_LABELS as $value => $label)
+          <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
+        @endforeach
+      </select>
+    </div>
     <button type="submit" class="btn btn-primary">Filter</button>
-    @if (request('status'))
+    @if (request('status') || request('type'))
       <a href="{{ route('admin.doctors') }}" class="btn btn-ghost">Clear</a>
     @endif
   </form>
@@ -102,9 +130,18 @@
     @forelse ($doctors as $doctor)
       <div style="padding:18px 22px;border-bottom:1px solid var(--border);">
         <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+          @if ($doctor->photoUrl())
+            <img src="{{ $doctor->photoUrl() }}" alt="" width="48" height="48"
+                 style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid var(--border);">
+          @else
+            <div aria-hidden="true" style="width:48px;height:48px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface-2, #eef2f5);color:var(--text-muted);font-weight:700;">
+              {{ Str::upper(Str::substr($doctor->name, 0, 1)) }}
+            </div>
+          @endif
           <div style="flex:1;min-width:240px;">
             <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
               <strong style="font-size:15px;">{{ $doctor->name }}</strong>
+              <span class="badge">{{ $doctor->typeLabel() }}</span>
               @if ($doctor->is_active)
                 <span class="badge badge-success">Active</span>
               @else
@@ -119,6 +156,8 @@
               {{ $doctor->messages_count }} {{ Str::plural('question', $doctor->messages_count) }}
               &middot;
               {{ $doctor->appointment_requests_count }} {{ Str::plural('request', $doctor->appointment_requests_count) }}
+              &middot;
+              <a href="{{ route('admin.care-links', ['doctor' => $doctor->id]) }}">{{ $doctor->linked_patients_count }} linked {{ Str::plural('patient', $doctor->linked_patients_count) }}</a>
               @if ($doctor->mobile)
                 &middot; <span style="font-family:ui-monospace,monospace;">{{ $doctor->mobile }}</span>
               @endif
@@ -181,10 +220,15 @@
         {{-- Edit, collapsed --}}
         <details style="margin-top:12px;">
           <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);">Edit details</summary>
-          <form method="POST" action="{{ route('admin.doctors.update', $doctor) }}" style="margin-top:12px;">
+          <form method="POST" action="{{ route('admin.doctors.update', $doctor) }}" enctype="multipart/form-data" style="margin-top:12px;">
             @csrf
             @method('PUT')
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+              <select name="type" aria-label="Type">
+                @foreach (\App\Models\Doctor::TYPE_LABELS as $value => $label)
+                  <option value="{{ $value }}" @selected(($doctor->type ?? 'doctor') === $value)>{{ $label }}</option>
+                @endforeach
+              </select>
               <input type="text" name="name" required maxlength="160" value="{{ $doctor->name }}" placeholder="Name">
               <input type="text" name="specialty" maxlength="120" value="{{ $doctor->specialty }}" placeholder="Specialty">
               <input type="text" name="mobile" maxlength="40" value="{{ $doctor->mobile }}" placeholder="Mobile">
@@ -192,6 +236,14 @@
             </div>
             <textarea name="bio" rows="2" maxlength="2000" placeholder="Bio"
                       style="width:100%;margin-top:12px;">{{ $doctor->bio }}</textarea>
+            <div style="margin-top:12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;">
+              <label>{{ $doctor->photo_path ? 'Replace photo' : 'Add photo' }}
+                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" style="margin-left:6px;">
+              </label>
+              @if ($doctor->photo_path)
+                <label><input type="checkbox" name="remove_photo" value="1"> Remove photo</label>
+              @endif
+            </div>
             @include('admin.partials.doctor-availability', [
               'days' => $doctor->availableDays(),
               'from' => $doctor->available_from ?? \App\Support\DoctorSchedule::DEFAULT_FROM,
