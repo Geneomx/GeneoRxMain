@@ -10,7 +10,6 @@ use App\Models\UserProfile;
 use App\Models\UserPushToken;
 use App\Support\MaternalCare;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -147,7 +146,7 @@ class MaternalCareTest extends TestCase
             ->assertJsonPath('patients.0.maternity.alerts.open', 1);
         $this->getJson("/api/mobile/clinic/patients/{$patient->id}/maternity")->assertOk()
             ->assertJsonPath('patient.name', 'Sarah Review')
-            ->assertJsonPath("maternity.vitals.v1.systolic", 145);
+            ->assertJsonPath('maternity.vitals.v1.systolic', 145);
 
         $this->postJson("/api/mobile/clinic/patients/{$patient->id}/alerts/{$alertId}/review", ['note' => 'Recheck tomorrow'])->assertOk();
         $alert = $this->alerts($patient)[$alertId];
