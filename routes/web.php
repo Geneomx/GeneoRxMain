@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\AccountController;
-use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminCareLinkController;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminDoctorController;
 use App\Http\Controllers\AdminMedicationController;
 use App\Http\Controllers\Api\AiSummaryController;
