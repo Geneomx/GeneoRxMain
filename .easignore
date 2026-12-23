@@ -16,6 +16,8 @@
 # Dependencies and VCS.
 **/node_modules/
 **/vendor/
+# ...but keep the app's own vendored code (the QR generator); the bundle needs it.
+!**/src/vendor/
 **/.git/
 
 # Marketing / store-listing assets — ~41 MB of screenshots, iPad captures and a
@@ -51,3 +53,7 @@ storage/
 **/*.avd/
 .agents/
 .claude/
+
+# Design screenshots and review scripts are not needed to build the app.
+design/
+**/design/
